@@ -2,6 +2,12 @@
 
 작성일: 2026-12-01, Asia/Seoul
 
+## 한눈에 보는 흐름
+
+![사용자 스펙과 가상 공고를 비교해 근거 기반 추천을 만드는 흐름](recommendation_flow.png)
+
+그림의 점수는 현재 서버 정책을 나타내며, 하단 Gemini 영역은 향후 설명 보강 계획이다. 재생성: `powershell -File docs/draw_recommendation_flow.ps1` (Windows, 한글 글꼴 필요).
+
 ## 목표와 완료 범위
 
 실서비스 운영보다 발표 시 사용자 스펙별 추천 결과와 근거를 재현하는 데 집중한다.
