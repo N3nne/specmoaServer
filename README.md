@@ -58,6 +58,21 @@ docs/     요구사항, 디자인, API 계약, 배포 및 검증 기록
 
 ## 실행
 
+### 로컬 발표 환경 (2026-12-01)
+
+기존 개발 DB와 별개인 무작위 이름 로컬 DB를 생성하고 고정 가상 공고 40개만 넣습니다. 서버 `.env`의 로컬 PostgreSQL 접속 권한을 사용하며 원격 DB는 거절합니다.
+
+```powershell
+cd server
+npm run presentation:prepare
+npm run presentation:verify
+npm run presentation:start
+```
+
+준비 명령을 재실행해도 데이터를 초기화하지 않습니다. 비밀번호/JWT는 Git 제외 파일 `server/.env.presentation.local`에만 저장합니다. API는 `http://127.0.0.1:3102`이며 기존 클라우드 계정과 별개이므로 발표 환경에서 새로 가입합니다. Flutter 연결 시 `--dart-define=API_BASE_URL=http://127.0.0.1:3102`를 사용합니다. Android 에뮬레이터는 `10.0.2.2:3102`, USB 실기기는 별도 ADB reverse 연결이 필요합니다. 기존 공개 APK는 Render 주소를 사용하므로 이 서버에 자동 연결되지 않습니다.
+
+검증 결과: 실제 로컬 API 시나리오 9개, 서버 테스트 71개, Nest build 통과. 외부 AI 호출 없음. [자세한 실행/안전 범위](docs/presentation_environment.md).
+
 Flutter 앱을 배포 서버에 연결:
 
 ```powershell

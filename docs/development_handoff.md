@@ -4,6 +4,9 @@
 
 ## 현재 요청
 
+최신 후속 완료: 로컬 발표 실행 환경을 별도 구축했다. `presentation:prepare/verify/start` 명령, marker로 구분되는 무작위 이름 로컬 DB, 고정 공고 40개, Git 제외 `.env.presentation.local`. 실제 API 흐름 9개(가입/서로 다른 자유 입력/수정/삭제/탐색 모드/계정 격리/임시 데이터 정리) 통과, 서버 전체 71개 테스트 및 build 통과.
+발표 API를 127.0.0.1:3102에서 숨김 백그라운드로 실행했고 /health ok 확인. 기존 DB/클라우드는 미변경. 다음 실제 단계는 이 환경에 Flutter 새 개발 빌드를 연결해 화면 동작 확인이다. 기존 0.2.1 APK는 계속 Render 사용. 이번에 Flutter 실기기 실행은 하지 않았다. 자세한 재개/실행법은 presentation_environment.md 참조.
+
 최신 추가 확정: 사전 지정 사용자 유형 없이 실제 입력으로 추천한다. evidence-ranking-v2로 자유 본문 표현 유사도 50 + 필수 20 + 우대 10 + 키워드 20을 구현했다. 의미 AI가 아니며 Gemini/토큰 사용 없음. 무관한 입력은 점수 0의 exploratory와 한계 안내, 무입력은 no_specs다.
 고정 발표 공고 40개를 source=presentation/datasetVersion=specmoa-presentation-v1로 별도 확정했다. `npm run recommend:demo -- examples/recommendation-input.json`로 임의 입력 평가 가능. 실제 앱은 DB 스펙을 읽으며 세 가지 가상 프로필은 테스트 예시일 뿐이다.
 최신 검증: 서버 70개·Flutter 136개 테스트, Nest build/Flutter analyze 통과. 상세 정책과 데이터 입력법은 job_recommendation.md 상단 참조. 아직 실제 실행 DB에 presentation 공고를 넣거나 JOBS_SOURCE를 바꾸거나 Render/새 APK를 배포하지 않았다. 발표 환경 연결이 다음 단계다.

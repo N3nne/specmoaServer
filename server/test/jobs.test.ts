@@ -15,6 +15,7 @@ import { configuredJobSource } from '../src/jobs/providers/job-source.factory';
 import { recommendJobs } from '../src/jobs/job-recommendation';
 import { RecommendJobsDto } from '../src/jobs/dto/recommend-jobs.dto';
 import { PresentationJobSource } from '../src/jobs/providers/presentation-job.source';
+import { assertPresentationDatabase } from '../src/jobs/presentation-environment';
 
 test('recommendation DTO rejects identity injection and invalid limits', () => {
   for (const query of [{ limit: 0 }, { limit: 21 }, { userId: 'other' }, { limit: 'NaN' }]) {
@@ -22,6 +23,16 @@ test('recommendation DTO rejects identity injection and invalid limits', () => {
       whitelist: true, forbidNonWhitelisted: true,
     }).length);
   }
+});
+
+test('presentation setup only accepts isolated local database names without routing overrides', () => {
+  const name = `specmoa_presentation_${'a'.repeat(32)}`;
+  assert.equal(assertPresentationDatabase(`postgresql://localhost/${name}`).hostname, 'localhost');
+  for (const value of [
+    `postgresql://example.com/${name}`, 'postgresql://localhost/specmoa_DB',
+    `postgresql://localhost/${name}?host=example.com`, `https://localhost/${name}`,
+    'postgresql://localhost/postgres', `postgresql://localhost/${name}#extra`,
+  ]) assert.throws(() => assertPresentationDatabase(value));
 });
 
 test('ranking personalizes all 40 fictional postings with traceable owned evidence', async () => {
