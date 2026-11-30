@@ -123,6 +123,12 @@ test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters
     const recommendations = await recommendationResponse.json();
     assert.equal(recommendations.method, 'evidence-ranking-v1');
     assert.equal(recommendations.items[0].job.occupation, 'backend');
+    const recommendationPage = await (await request('/jobs/recommendations?limit=1&offset=1&occupation=backend&q=NestJS', a.accessToken)).json();
+    assert.equal(recommendationPage.offset, 1);
+    assert.equal(recommendationPage.items.length, 1);
+    assert.equal(recommendationPage.items[0].rank, 2);
+    assert.equal(recommendationPage.items[0].job.occupation, 'backend');
+    assert.equal((await request('/jobs/recommendations?offset=-1', a.accessToken)).status, 400);
     assert.ok(recommendations.items.every((item: { evidenceSpecIds: string[] }) => item.evidenceSpecIds.every(id => id === saved.id)));
     assert.deepEqual((await (await request('/jobs/recommendations', b.accessToken)).json()).items, []);
     await request(`/specs/${saved.id}`, a.accessToken, { data: { name: 'A 비공개 프로젝트', skills: ['Flutter', 'Dart'] } }, 'PATCH');

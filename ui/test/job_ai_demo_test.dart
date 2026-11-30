@@ -19,6 +19,14 @@ http.Response _json(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
 class _Client extends JobApiClient {
+  @override
+  Future<JobPage> fetchRecommendations(
+          {String query = '',
+          String? occupation,
+          int offset = 0,
+          int limit = 20}) =>
+      fetchJobs(
+          query: query, occupation: occupation, offset: offset, limit: limit);
   int generations = 0, statuses = 0;
   bool enabled = true;
   Future<AiDemoResult> Function()? generate;

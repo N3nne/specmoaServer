@@ -10,6 +10,7 @@ import 'package:specmoa_zip_ui/models/job_comparison.dart';
 import 'package:specmoa_zip_ui/models/ai_demo_data.dart';
 import 'package:specmoa_zip_ui/screens/explore_screen.dart';
 import 'package:specmoa_zip_ui/services/job_api_client.dart';
+import 'package:specmoa_zip_ui/services/user_spec_api_client.dart';
 
 import 'fixtures/job_comparison_fixture.dart';
 
@@ -38,6 +39,18 @@ JobPage _page(List<JobPosting> items, {int? total, int offset = 0}) => JobPage(
     );
 
 class _Jobs extends JobApiClient {
+  @override
+  Future<JobPage> fetchRecommendations(
+          {String query = '',
+          String? occupation,
+          int offset = 0,
+          int limit = 20}) =>
+      fetchJobs(
+          query: query,
+          occupation: occupation,
+          sort: 'recommended',
+          offset: offset,
+          limit: limit);
   @override
   Future<AiDemoAvailability> fetchAiDemoStatus() async =>
       const AiDemoAvailability(
@@ -100,6 +113,17 @@ Future<void> _show(WidgetTester tester, _Jobs client,
 }
 
 void main() {
+  testWidgets('default recommendation reloads after a spec change',
+      (tester) async {
+    final client = _Jobs();
+    await _show(tester, client);
+    expect(client.requests.last.sort, 'recommended');
+    final count = client.requests.length;
+    UserSpecApiClient.changes.value++;
+    await tester.pumpAndSettle();
+    expect(client.requests.length, greaterThan(count));
+    expect(client.requests.last.sort, 'recommended');
+  });
   test('API encodes literal search and preserves nullable dates and provenance',
       () async {
     final client = JobApiClient(client: MockClient((request) async {

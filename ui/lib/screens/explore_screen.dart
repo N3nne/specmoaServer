@@ -7,6 +7,7 @@ import '../models/job_data.dart';
 import '../models/ai_demo_data.dart';
 import '../services/authenticated_client.dart';
 import '../services/job_api_client.dart';
+import '../services/user_spec_api_client.dart';
 import '../widgets/responsive_page.dart';
 import '../widgets/job_ai_demo_section.dart';
 import 'job_detail_screen.dart';
@@ -29,7 +30,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<JobPosting> _items = const [];
   JobPage? _page;
   String? _occupation;
-  String _sort = 'latest';
+  String _sort = 'recommended';
   String _lastText = '';
   bool _wasComposing = false;
   bool _loading = true;
@@ -47,6 +48,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.initState();
     _search.addListener(_searchChanged);
     _scroll.addListener(_scrolled);
+    UserSpecApiClient.changes.addListener(_specsChanged);
     _refresh();
   }
 
@@ -64,7 +66,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _lastText = '';
       _wasComposing = false;
       _occupation = null;
-      _sort = 'latest';
+      _sort = 'recommended';
       _occupations = const [];
       _items = const [];
       _page = null;
@@ -77,10 +79,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    UserSpecApiClient.changes.removeListener(_specsChanged);
     _debounce?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _specsChanged() {
+    if (_sort == 'recommended') _loadJobs();
   }
 
   void _searchChanged() {
@@ -143,6 +150,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       return;
     }
     final revision = append ? _revision : ++_revision;
+    final generation = ApiCredentials.generation;
     final offset = append ? _nextOffset : 0;
     if (widget.userId == null) {
       setState(() {
@@ -168,13 +176,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
     });
     try {
-      final page = await widget.client.fetchJobs(
-        query: _search.text,
-        occupation: _occupation,
-        sort: _sort,
-        offset: offset,
-      );
-      if (!mounted || revision != _revision) return;
+      final page = _sort == 'recommended'
+          ? await widget.client.fetchRecommendations(
+              query: _search.text, occupation: _occupation, offset: offset)
+          : await widget.client.fetchJobs(
+              query: _search.text,
+              occupation: _occupation,
+              sort: _sort,
+              offset: offset,
+            );
+      if (!mounted ||
+          revision != _revision ||
+          generation != ApiCredentials.generation) {
+        return;
+      }
       if (page.offset != offset ||
           (page.items.isEmpty && offset < page.total)) {
         throw const FormatException('Incomplete job page');
@@ -190,7 +205,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _loadingMore = false;
       });
     } catch (_) {
-      if (!mounted || revision != _revision) return;
+      if (!mounted ||
+          revision != _revision ||
+          generation != ApiCredentials.generation) {
+        return;
+      }
       setState(() {
         _loading = false;
         _loadingMore = false;
@@ -302,7 +321,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       _FeedMessage(
                           text: widget.userId == null
                               ? '로그인이 필요합니다.'
-                              : '조건에 맞는 채용공고가 없습니다.',
+                              : _page?.recommendationState == 'no_specs'
+                                  ? '스펙을 등록하면 관련 공고를 추천해드려요.'
+                                  : _page?.recommendationState == 'no_evidence'
+                                      ? '추천 근거가 부족합니다. 기술·키워드를 추가하거나 최신순으로 전체 공고를 확인해주세요.'
+                                      : '조건에 맞는 채용공고가 없습니다.',
                           colors: colors)
                     else ...[
                       for (final item in _items) ...[
@@ -482,6 +505,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               _loadJobs();
             },
             itemBuilder: (_) => [
+              _sortOption('recommended', '추천순', colors),
               _sortOption('latest', '최신순', colors),
               _sortOption('deadline', '마감임박순', colors),
             ],
@@ -490,7 +514,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
               decoration: BoxDecoration(
                   color: colors.low, borderRadius: BorderRadius.circular(8)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(_sort == 'latest' ? '최신순' : '마감임박순',
+                Text(
+                    _sort == 'recommended'
+                        ? '추천순'
+                        : _sort == 'latest'
+                            ? '최신순'
+                            : '마감임박순',
                     style:
                         _text(12, colors.secondary, weight: FontWeight.w600)),
                 const SizedBox(width: 2),

@@ -21,8 +21,9 @@ function conditionScore(checks: JobMatchCheck[], weight: number) {
 }
 
 // An evidence ranking, not a prediction of ability, eligibility, or hiring outcome.
-export function recommendJobs(jobs: JobPostingEntity[], specs: Spec[], now: Date, limit = 5) {
+export function recommendJobs(jobs: JobPostingEntity[], specs: Spec[], now: Date, limit = 5, offset = 0) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Invalid recommendation limit');
+  if (!Number.isInteger(offset) || offset < 0 || offset > 100000) throw new Error('Invalid recommendation offset');
   const tokens = new Map<string, Set<string>>();
   for (const spec of specs) {
     for (const field of ['skills', 'keywords']) {
@@ -75,8 +76,8 @@ export function recommendJobs(jobs: JobPostingEntity[], specs: Spec[], now: Date
     scoreMeaning: '등록 정보에서 확인한 조건 및 키워드 관련도 점수입니다. 합격 확률이나 역량 점수가 아닙니다.',
     policy: { weights, conflictsSortedLast: true, missingMeans: 'unknown', externalAiTransmission: false,
       matching: 'NFKC/case/whitespace normalized exact match; no inferred synonyms' },
-    candidateCount: open.length, relevantCount: ranked.length,
+    candidateCount: open.length, relevantCount: ranked.length, limit, offset,
     state: specs.length === 0 ? 'no_specs' : ranked.length ? 'ranked' : 'no_evidence',
-    items: ranked.slice(0, limit).map(({ relevant: _relevant, ...item }, index) => ({ rank: index + 1, ...item })),
+    items: ranked.slice(offset, offset + limit).map(({ relevant: _relevant, ...item }, index) => ({ rank: offset + index + 1, ...item })),
   };
 }

@@ -86,6 +86,62 @@ class JobApiClient {
         'offset': '$offset',
       }));
 
+  Future<JobPage> fetchRecommendations({
+    String query = '',
+    String? occupation,
+    int offset = 0,
+    int limit = 20,
+  }) async {
+    final data = await _get('/jobs/recommendations', {
+      if (query.trim().isNotEmpty) 'q': query.trim(),
+      if (occupation != null) 'occupation': occupation,
+      'offset': '$offset',
+      'limit': '$limit',
+    });
+    final state = data['state'];
+    final total = data['relevantCount'];
+    final rows = data['items'];
+    if (data['method'] != 'evidence-ranking-v1' ||
+        !['no_specs', 'no_evidence', 'ranked'].contains(state) ||
+        total is! int ||
+        total < 0 ||
+        rows is! List ||
+        data['offset'] != offset ||
+        data['limit'] != limit ||
+        rows.length > limit ||
+        offset + rows.length > total && rows.isNotEmpty ||
+        state != 'ranked' && (total != 0 || rows.isNotEmpty) ||
+        state == 'ranked' && total == 0) {
+      throw const FormatException('Invalid recommendation page');
+    }
+    final jobs = <JobPosting>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = (rows[i] as Map).cast<String, dynamic>();
+      final job =
+          JobPosting.fromJson((row['job'] as Map).cast<String, dynamic>());
+      final score = row['score'];
+      if (row['rank'] != offset + i + 1 ||
+          row['jobId'] != job.id ||
+          job.status != 'open' ||
+          score is! num ||
+          !score.isFinite ||
+          score < 0 ||
+          score > 100 ||
+          jobs.any((item) => item.id == job.id)) {
+        throw const FormatException('Invalid recommendation identity');
+      }
+      jobs.add(job);
+    }
+    return JobPage(
+        items: List.unmodifiable(jobs),
+        total: total,
+        offset: offset,
+        synthetic: data['synthetic'] as bool,
+        notice: data['notice'] as String,
+        asOf: DateTime.parse(data['asOf'] as String),
+        recommendationState: state as String);
+  }
+
   Future<List<JobOccupation>> fetchOccupations() async {
     final data = await _get('/jobs/facets', {'status': 'open'});
     return (data['occupations'] as List)

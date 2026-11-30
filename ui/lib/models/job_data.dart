@@ -80,6 +80,7 @@ class JobPage {
     required this.synthetic,
     required this.notice,
     required this.asOf,
+    this.recommendationState,
   });
 
   factory JobPage.fromJson(Map<String, dynamic> json) => JobPage(
@@ -100,6 +101,7 @@ class JobPage {
   final bool synthetic;
   final String notice;
   final DateTime asOf;
+  final String? recommendationState;
 }
 
 class JobOccupation {

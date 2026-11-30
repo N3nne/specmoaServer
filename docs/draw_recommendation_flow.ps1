@@ -77,7 +77,7 @@ Label 'Python · SQL → 데이터 공고 우선' 1232 872 490 70 24
 Box 60 1000 1680 143 '#F0EDF8' '#D5C8E9'
 Label '향후 Gemini의 역할: 추천 이유를 이해하기 쉽게 설명' 84 1018 1600 40 27 '#694295' $true
 Label '서버가 계산한 순위·근거를 바탕으로 설명만 보강합니다. AI가 없는 스펙이나 합격 확률을 만들어내지 않습니다.' 84 1065 1600 40 23
-Label '현재: 서버 추천 엔진 구현 완료 / 앱 연결 전     |     향후: Gemini 설명 보강     |     스펙 수정·삭제 → 다음 조회에서 재계산' 64 1160 1680 30 19 '#54657D'
+Label '현재: 추천 엔진 + 앱 조회 연결 구현 / 클라우드 배포 전     |     향후: Gemini 설명 보강     |     스펙 수정·삭제 → 재계산' 64 1160 1680 30 19 '#54657D'
 
 $output = Join-Path $PSScriptRoot 'recommendation_flow.png'
 $bitmap.Save($output, [System.Drawing.Imaging.ImageFormat]::Png)

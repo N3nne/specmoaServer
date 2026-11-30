@@ -60,9 +60,10 @@ export class JobsService {
 
   async recommendations(userId: string, query: RecommendJobsDto) {
     const now = new Date();
-    const jobs = await this.filtered(new ListJobsDto(), now).getMany();
+    const filters = Object.assign(new ListJobsDto(), { q: query.q, occupation: query.occupation });
+    const jobs = await this.filtered(filters, now).getMany();
     const specs = await this.specs.findBy({ userId });
-    const result = recommendJobs(jobs, specs, now, query.limit);
+    const result = recommendJobs(jobs, specs, now, query.limit, query.offset);
     const byId = new Map(jobs.map(job => [job.id, job]));
     return { ...this.metadata(), ...result, items: result.items.map(item => ({
       ...item, job: this.serialize(byId.get(item.jobId)!, now),
