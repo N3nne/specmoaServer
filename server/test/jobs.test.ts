@@ -12,6 +12,67 @@ import { importJobs } from '../src/jobs/job-import';
 import { EducationLevel, EmploymentType, ExperienceLevel, JobFeedItem, JobSort, JobStatus, jobStatus } from '../src/jobs/job.types';
 import { DemoJobSource } from '../src/jobs/providers/demo-job.source';
 import { configuredJobSource } from '../src/jobs/providers/job-source.factory';
+import { recommendJobs } from '../src/jobs/job-recommendation';
+import { RecommendJobsDto } from '../src/jobs/dto/recommend-jobs.dto';
+
+test('recommendation DTO rejects identity injection and invalid limits', () => {
+  for (const query of [{ limit: 0 }, { limit: 21 }, { userId: 'other' }, { limit: 'NaN' }]) {
+    assert.ok(validateSync(plainToInstance(RecommendJobsDto, query), {
+      whitelist: true, forbidNonWhitelisted: true,
+    }).length);
+  }
+});
+
+test('ranking personalizes all 40 fictional postings with traceable owned evidence', async () => {
+  const jobs = (await source.load(now)).map(item => Object.assign(asJob(item), { id: item.externalId }));
+  for (const [role, skills] of Object.entries({ backend: ['TypeScript', 'NestJS', 'PostgreSQL'],
+    mobile: ['Flutter', 'Dart', 'Git'], data: ['Python', 'SQL', '통계'] })) {
+    const specs = [spec(`${role}-project`, SpecType.PROJECT, { skills })];
+    const result = recommendJobs(jobs, specs, now);
+    assert.equal(result.state, 'ranked');
+    assert.equal(result.candidateCount, 35);
+    assert.equal(jobs.find(job => job.id === result.items[0].jobId)?.occupation, role);
+    assert.ok(result.items.every(item => item.evidenceSpecIds.every(id => id === `${role}-project`)));
+    assert.deepEqual(recommendJobs([...jobs].reverse(), specs, now), result);
+    assert.ok(result.items.every(item => item.score >= 0 && item.score <= 100));
+  }
+});
+
+test('empty, generic degree and unrelated profiles do not fabricate recommendations', async () => {
+  const jobs = (await source.load(now)).map(item => Object.assign(asJob(item), { id: item.externalId }));
+  assert.equal(recommendJobs(jobs, [], now).state, 'no_specs');
+  const generic = recommendJobs(jobs, [spec('degree', SpecType.EDUCATION_RECORD,
+    { degree: '학사', academicStatus: '졸업' })], now);
+  assert.equal(generic.state, 'no_evidence');
+  assert.deepEqual(generic.items, []);
+  assert.deepEqual(recommendJobs(jobs, [spec('english', SpecType.LANGUAGE_SCORE,
+    { exam: 'TOEIC', score: 990 })], now).items, []);
+  assert.deepEqual(recommendJobs(jobs, [spec('x', SpecType.PROJECT, { skills: ['Unrelated'] })], now).items, []);
+});
+
+test('ranking changes after edits/deletes and never treats JavaScript as Java', () => {
+  const job = comparisonJob({ id: 'java', keywords: ['Java', 'JAVA', ' Java '], active: true,
+    opensAt: new Date('2020-01-01'), closesAt: null,
+    requirements: [{ kind: 'skill', name: 'Java', required: true }] });
+  assert.deepEqual(recommendJobs([job], [spec('p', SpecType.PROJECT, { skills: ['JavaScript'] })], now).items, []);
+  const result = recommendJobs([job], [spec('p', SpecType.PROJECT, { skills: ['java', 'JAVA'] })], now);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].matchedKeywords.length, 1);
+  assert.deepEqual(result.items[0].evidenceSpecIds, ['p']);
+  assert.deepEqual(recommendJobs([job], [], now).items, []);
+  assert.deepEqual(recommendJobs([{ ...job, closesAt: now }], [spec('p', SpecType.PROJECT, { skills: ['Java'] })], now).items, []);
+});
+
+test('known required conflicts sort last and unknown values stay explicitly unknown', () => {
+  const base = comparisonJob({ id: 'conflict', keywords: ['SQL'], active: true,
+    opensAt: new Date('2020-01-01'), closesAt: null, educationLevel: EducationLevel.MASTER });
+  const specs = [spec('p', SpecType.PROJECT, { skills: ['SQL'] }),
+    spec('d', SpecType.EDUCATION_RECORD, { degree: '학사', academicStatus: '졸업' })];
+  const result = recommendJobs([base, { ...base, id: 'no-conflict', educationLevel: null }], specs, now);
+  assert.equal(result.items[0].jobId, 'no-conflict');
+  assert.equal(result.items[1].requiredConflicts.length, 1);
+  assert.ok(result.items[0].unknownConditions.some(check => check.kind === 'education'));
+});
 
 const now = new Date('2026-10-22T00:00:00+09:00');
 const source = new DemoJobSource();

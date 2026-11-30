@@ -5,6 +5,8 @@ import { UserSpecEntity } from '../specs/entities/user-spec.entity';
 import { ListJobsDto } from './dto/list-jobs.dto';
 import { JobPostingEntity } from './entities/job-posting.entity';
 import { compareJob } from './job-match';
+import { recommendJobs } from './job-recommendation';
+import { RecommendJobsDto } from './dto/recommend-jobs.dto';
 import { JOB_SOURCE, JobSort, JobSource, JobStatus, jobStatus } from './job.types';
 
 @Injectable()
@@ -54,6 +56,17 @@ export class JobsService {
     const specs = await this.specs.findBy({ userId });
     const now = new Date();
     return { job: this.serialize(job, now), comparison: compareJob(job, specs, now) };
+  }
+
+  async recommendations(userId: string, query: RecommendJobsDto) {
+    const now = new Date();
+    const jobs = await this.filtered(new ListJobsDto(), now).getMany();
+    const specs = await this.specs.findBy({ userId });
+    const result = recommendJobs(jobs, specs, now, query.limit);
+    const byId = new Map(jobs.map(job => [job.id, job]));
+    return { ...this.metadata(), ...result, items: result.items.map(item => ({
+      ...item, job: this.serialize(byId.get(item.jobId)!, now),
+    })) };
   }
 
   private async find(id: string) {

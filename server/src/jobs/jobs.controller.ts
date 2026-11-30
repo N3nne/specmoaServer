@@ -1,7 +1,8 @@
-import { Controller, Get, Headers, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Get, Header, Headers, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { getUserIdFromHeaders } from '../common/request-user';
 import { ListJobsDto } from './dto/list-jobs.dto';
 import { JobsService } from './jobs.service';
+import { RecommendJobsDto } from './dto/recommend-jobs.dto';
 
 @Controller('jobs')
 export class JobsController {
@@ -12,6 +13,12 @@ export class JobsController {
 
   @Get('facets')
   facets(@Query() query: ListJobsDto) { return this.jobs.facets(query); }
+
+  @Get('recommendations')
+  @Header('Cache-Control', 'no-store')
+  recommendations(@Headers() headers: Record<string, unknown>, @Query() query: RecommendJobsDto) {
+    return this.jobs.recommendations(getUserIdFromHeaders(headers), query);
+  }
 
   @Get(':id/match')
   match(@Headers() headers: Record<string, unknown>, @Param('id', ParseUUIDPipe) id: string) {

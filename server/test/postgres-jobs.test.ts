@@ -115,6 +115,19 @@ test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters
 
     const backend = await repository.findOneByOrFail({ source: 'demo', externalId: originalItem.externalId });
     const saved = await (await request('/specs', a.accessToken, { type: 'project', data: { name: 'A 비공개 프로젝트', skills: ['TypeScript', 'NestJS'] } })).json();
+    assert.equal((await request('/jobs/recommendations')).status, 401);
+    assert.equal((await request(`/jobs/recommendations?userId=${a.user.id}`, b.accessToken)).status, 400);
+    const recommendationResponse = await request('/jobs/recommendations', a.accessToken);
+    assert.equal(recommendationResponse.status, 200);
+    assert.equal(recommendationResponse.headers.get('cache-control'), 'no-store');
+    const recommendations = await recommendationResponse.json();
+    assert.equal(recommendations.method, 'evidence-ranking-v1');
+    assert.equal(recommendations.items[0].job.occupation, 'backend');
+    assert.ok(recommendations.items.every((item: { evidenceSpecIds: string[] }) => item.evidenceSpecIds.every(id => id === saved.id)));
+    assert.deepEqual((await (await request('/jobs/recommendations', b.accessToken)).json()).items, []);
+    await request(`/specs/${saved.id}`, a.accessToken, { data: { name: 'A 비공개 프로젝트', skills: ['Flutter', 'Dart'] } }, 'PATCH');
+    assert.equal((await (await request('/jobs/recommendations', a.accessToken)).json()).items[0].job.occupation, 'mobile');
+    await request(`/specs/${saved.id}`, a.accessToken, { data: { name: 'A 비공개 프로젝트', skills: ['TypeScript', 'NestJS'] } }, 'PATCH');
     const own = await (await request(`/jobs/${backend.id}/match`, a.accessToken)).json();
     assert.equal(own.comparison.checks.some((check: { evidenceSpecIds: string[] }) => check.evidenceSpecIds.includes(saved.id)), true);
     assert.equal(own.comparison.method, 'rules-v2');
@@ -193,6 +206,9 @@ test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters
     const externalList = await externalService.list(new ListJobsDto());
     assert.equal(externalList.total, 1);
     assert.equal(externalList.items.length, 1);
+    await request(`/specs/${saved.id}`, a.accessToken, undefined, 'DELETE');
+    await request(`/specs/${certificate.id}`, a.accessToken, undefined, 'DELETE');
+    assert.deepEqual((await (await request('/jobs/recommendations', a.accessToken)).json()).items, []);
   } finally {
     if (app) await app.close();
     if (database?.isInitialized) await database.destroy();
