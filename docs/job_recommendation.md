@@ -2,6 +2,35 @@
 
 작성일: 2026-12-01, Asia/Seoul
 
+## 최신 확정: 임의 입력과 고정 공고 40개
+
+아래 v1 기록보다 이 v2 정책을 우선한다. 사전 지정 프로필에만 맞추지 않고 실제 입력 자체를 사용한다.
+
+- evidence-ranking-v2: 본문 표현 유사도 50 / 필수 조건 확인 비율 20 / 우대 확인 비율 10 / 키워드 일치 20.
+- 실제 등록 스키마의 text/tags에서 프로젝트 STAR, 경력 업무/성과, 활동 본문, 교육 내용, 전공 등을 읽는다. 사용자 직무를 세 가지로 강제 분류하는 매핑은 없다.
+- 한국어 2~3글자 단위와 영문 단어를 추출하고 공고 집합의 흔한 표현 가중치를 낮춰 코사인 유사도를 계산한다. 번호·URL·연락처 형태·알 수 없는 필드는 제외한다.
+- 문맥·부정문·동의어를 이해하는 의미 AI는 아니다. 표현 유사성은 능력 보유를 확정하지 않는다. Gemini 호출/외부 전송/토큰 사용 없음.
+- textMatch에 유사도·겹친 표현·specId/data 필드 경로를 제공한다. 원문 스펙 전체를 응답하지 않는다.
+- 관련 근거가 없으면 exploratory로 공고를 반환하되 최종 점수는 0이고 한계를 명시한다. 이 모드에서는 조건 비교 결과를 보존하지만 원래 점수 합산보다 0점 정책이 우선한다.
+- total은 표시할 공고 수, relevantCount는 관련 근거가 있는 수다. 무입력은 no_specs, 공고가 없으면 no_evidence다. 입력과 무관한 공고를 높은 적합도로 포장하지 않는다.
+
+### 고정 데이터셋과 실행
+
+`server/src/jobs/datasets/presentation-jobs.ts`에 10직무의 신입/인턴/경력/계약직 총 40개를 확정했다. source=presentation, datasetVersion=specmoa-presentation-v1.
+날짜에 따라 재생성하지 않으며 모두 가상 모집 공고, 마감일 null, 실제 지원 URL 없음이다. 기존 demo 공급자/DB 행은 보존한다.
+
+로컬 DB 입력: `cd server` 후 `npm run jobs:seed -- --presentation`. 이후 서버의 `JOBS_SOURCE=presentation` 설정이 필요하다. 원격 DB 시드는 기존 안전장치로 차단된다.
+DB 없이 임의 입력 평가: `npm run recommend:demo -- examples/recommendation-input.json`.
+입력 형식: `[ { "type": "work_experience", "data": { "summary": "사용자가 작성한 업무 내용" } } ]`.
+실제 앱은 예시 파일이 아니라 인증된 사용자의 DB 스펙을 읽는다. 기본 CLI의 세 가지 프로필은 사용 예시일 뿐 사용자 제한이 아니다.
+
+### 최신 검증과 한계
+
+서버 70개(격리 PostgreSQL 포함)·Flutter 136개 테스트, Nest build/Flutter analyze 통과.
+기술칩 없는 UX 본문→디자인, 정산 본문→회계, 기계도면 교육 본문→기계 직무를 검증했다. 새로운 물류 공고와 임의 프로젝트 본문도 직무 사전 수정 없이 연결했다.
+격리 DB에 고정 공고를 입력하고 40개를 읽어 실제 저장된 경력 본문으로 회계 공고가 상위에 오는 통합 검증도 수행했다.
+Supabase/Render/실행 DB/설치 APK는 변경하지 않았다. 고정 데이터셋을 실제 발표 실행 환경에 입력하고 공급자를 전환하는 작업이 다음 단계다.
+
 ## 한눈에 보는 흐름
 
 ![사용자 스펙과 가상 공고를 비교해 근거 기반 추천을 만드는 흐름](recommendation_flow.png)

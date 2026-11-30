@@ -14,6 +14,7 @@ import { DemoJobSource } from '../src/jobs/providers/demo-job.source';
 import { configuredJobSource } from '../src/jobs/providers/job-source.factory';
 import { recommendJobs } from '../src/jobs/job-recommendation';
 import { RecommendJobsDto } from '../src/jobs/dto/recommend-jobs.dto';
+import { PresentationJobSource } from '../src/jobs/providers/presentation-job.source';
 
 test('recommendation DTO rejects identity injection and invalid limits', () => {
   for (const query of [{ limit: 0 }, { limit: 21 }, { userId: 'other' }, { limit: 'NaN' }]) {
@@ -38,23 +39,23 @@ test('ranking personalizes all 40 fictional postings with traceable owned eviden
   }
 });
 
-test('empty, generic degree and unrelated profiles do not fabricate recommendations', async () => {
+test('empty profiles stay empty; unrelated input gets explicitly zero-score exploration', async () => {
   const jobs = (await source.load(now)).map(item => Object.assign(asJob(item), { id: item.externalId }));
   assert.equal(recommendJobs(jobs, [], now).state, 'no_specs');
   const generic = recommendJobs(jobs, [spec('degree', SpecType.EDUCATION_RECORD,
     { degree: '학사', academicStatus: '졸업' })], now);
-  assert.equal(generic.state, 'no_evidence');
-  assert.deepEqual(generic.items, []);
-  assert.deepEqual(recommendJobs(jobs, [spec('english', SpecType.LANGUAGE_SCORE,
-    { exam: 'TOEIC', score: 990 })], now).items, []);
-  assert.deepEqual(recommendJobs(jobs, [spec('x', SpecType.PROJECT, { skills: ['Unrelated'] })], now).items, []);
+  assert.equal(generic.state, 'exploratory');
+  assert.equal(generic.relevantCount, 0);
+  assert.ok(generic.items.every(item => item.score === 0));
+  assert.ok(generic.recommendationNotice.includes('탐색용'));
+  assert.equal(recommendJobs(jobs, [spec('x', SpecType.PROJECT, { skills: ['Unrelated'] })], now).state, 'exploratory');
 });
 
 test('ranking changes after edits/deletes and never treats JavaScript as Java', () => {
   const job = comparisonJob({ id: 'java', keywords: ['Java', 'JAVA', ' Java '], active: true,
     opensAt: new Date('2020-01-01'), closesAt: null,
     requirements: [{ kind: 'skill', name: 'Java', required: true }] });
-  assert.deepEqual(recommendJobs([job], [spec('p', SpecType.PROJECT, { skills: ['JavaScript'] })], now).items, []);
+  assert.equal(recommendJobs([job], [spec('p', SpecType.PROJECT, { skills: ['JavaScript'] })], now).items[0].score, 0);
   const result = recommendJobs([job], [spec('p', SpecType.PROJECT, { skills: ['java', 'JAVA'] })], now);
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].matchedKeywords.length, 1);
@@ -82,6 +83,43 @@ const comparisonJob = (overrides: Partial<JobPostingEntity> = {}): JobPostingEnt
   educationLevel: EducationLevel.BACHELOR, experienceLevel: ExperienceLevel.EXPERIENCED,
   minExperienceMonths: 24, requirements: [],
 }, overrides);
+
+test('presentation dataset is fixed, fully fictional and contains 40 unique open postings', async () => {
+  const fixed = new PresentationJobSource();
+  const rows = await fixed.load(new Date('2026-12-01'));
+  assert.equal(rows.length, 40);
+  assert.equal(new Set(rows.map(row => row.externalId)).size, 40);
+  assert.deepEqual(await fixed.load(new Date('2030-01-01')), rows);
+  assert.equal(rows.every(row => jobStatus(row, new Date('2030-01-01')) === 'open' && row.sourceUrl === null), true);
+  assert.equal(new Set(rows.map(row => row.occupation)).size, 10);
+});
+
+test('arbitrary free text without skill chips personalizes recommendations across spec types', async () => {
+  const jobs = (await new PresentationJobSource().load(now)).map(item => Object.assign(asJob(item), { id: item.externalId }));
+  for (const [type, data, occupation] of [
+    [SpecType.PROJECT, { action: '사용자 흐름과 디자인 시스템을 설계하고 사용자 조사와 프로토타이핑을 진행했습니다.' }, 'design'],
+    [SpecType.WORK_EXPERIENCE, { summary: '회계 전표와 월별 정산 자료를 관리하고 재무회계 ERP 업무를 담당했습니다.' }, 'accounting'],
+    [SpecType.TRAINING, { summary: 'AutoCAD SolidWorks 기계 부품 도면 시제품 검토 교육을 수료했습니다.' }, 'mechanical'],
+  ] as const) {
+    const result = recommendJobs(jobs, [spec('arbitrary-input', type, data)], new Date('2026-12-01'));
+    assert.equal(result.state, 'ranked');
+    assert.equal(jobs.find(job => job.id === result.items[0].jobId)?.occupation, occupation);
+    assert.ok(result.items[0].textMatch.evidence.some(field => field.specId === 'arbitrary-input'));
+  }
+});
+
+test('text matching has no predefined occupation mapping and excludes private number/unknown fields', () => {
+  const first = comparisonJob({ id: 'custom', active: true, opensAt: new Date('2020-01-01'), closesAt: null,
+    title: '물류 입출고', description: '재고 실사 및 입출고 동선을 개선합니다.', keywords: [], requirements: [] });
+  const second = { ...first, id: 'other', title: '회계 관리', description: '회계 전표를 작성합니다.' };
+  const result = recommendJobs([second, first], [spec('free', SpecType.PROJECT,
+    { action: '재고 실사와 입출고 동선을 개선했습니다.' })], now);
+  assert.equal(result.items[0].jobId, 'custom');
+  const privateOnly = recommendJobs([first, second], [spec('private', SpecType.CERTIFICATION,
+    { certificateNumber: '재고 실사 입출고', unknown: '물류 입출고' })], now);
+  assert.equal(privateOnly.relevantCount, 0);
+  assert.ok(privateOnly.items.every(item => item.textMatch.similarity === 0));
+});
 
 test('demo feed has 40 deterministic fictional postings across 10 roles, 8 regions and 3 employment types', async () => {
   const items = await source.load(now);

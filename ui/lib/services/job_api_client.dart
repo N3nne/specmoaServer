@@ -99,10 +99,11 @@ class JobApiClient {
       'limit': '$limit',
     });
     final state = data['state'];
-    final total = data['relevantCount'];
+    final total = data['total'] ?? data['relevantCount'];
     final rows = data['items'];
-    if (data['method'] != 'evidence-ranking-v1' ||
-        !['no_specs', 'no_evidence', 'ranked'].contains(state) ||
+    if (!['evidence-ranking-v1', 'evidence-ranking-v2']
+            .contains(data['method']) ||
+        !['no_specs', 'no_evidence', 'ranked', 'exploratory'].contains(state) ||
         total is! int ||
         total < 0 ||
         rows is! List ||
@@ -110,7 +111,8 @@ class JobApiClient {
         data['limit'] != limit ||
         rows.length > limit ||
         offset + rows.length > total && rows.isNotEmpty ||
-        state != 'ranked' && (total != 0 || rows.isNotEmpty) ||
+        !['ranked', 'exploratory'].contains(state) &&
+            (total != 0 || rows.isNotEmpty) ||
         state == 'ranked' && total == 0) {
       throw const FormatException('Invalid recommendation page');
     }
@@ -137,7 +139,11 @@ class JobApiClient {
         total: total,
         offset: offset,
         synthetic: data['synthetic'] as bool,
-        notice: data['notice'] as String,
+        notice: [
+          data['notice'] as String,
+          if (data['recommendationNotice'] is String)
+            data['recommendationNotice'] as String
+        ].where((text) => text.isNotEmpty).join('\n'),
         asOf: DateTime.parse(data['asOf'] as String),
         recommendationState: state as String);
   }

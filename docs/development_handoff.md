@@ -4,6 +4,10 @@
 
 ## 현재 요청
 
+최신 추가 확정: 사전 지정 사용자 유형 없이 실제 입력으로 추천한다. evidence-ranking-v2로 자유 본문 표현 유사도 50 + 필수 20 + 우대 10 + 키워드 20을 구현했다. 의미 AI가 아니며 Gemini/토큰 사용 없음. 무관한 입력은 점수 0의 exploratory와 한계 안내, 무입력은 no_specs다.
+고정 발표 공고 40개를 source=presentation/datasetVersion=specmoa-presentation-v1로 별도 확정했다. `npm run recommend:demo -- examples/recommendation-input.json`로 임의 입력 평가 가능. 실제 앱은 DB 스펙을 읽으며 세 가지 가상 프로필은 테스트 예시일 뿐이다.
+최신 검증: 서버 70개·Flutter 136개 테스트, Nest build/Flutter analyze 통과. 상세 정책과 데이터 입력법은 job_recommendation.md 상단 참조. 아직 실제 실행 DB에 presentation 공고를 넣거나 JOBS_SOURCE를 바꾸거나 Render/새 APK를 배포하지 않았다. 발표 환경 연결이 다음 단계다.
+
 2026-12-01: 기존 APK는 피드백 테스트 역할을 마쳤다. 발표용 앱으로 UI 개발을 중단하고, 실제 채용 API 대신 기존 가상 데이터셋으로 사용자별 추천에 집중한다. 실서비스 운영 보완은 후순위다.
 추천 서버 1단계를 완료했다: `GET /jobs/recommendations`, evidence-ranking-v1, 추천 근거/산식/미확인 조건, 가상 프로필 3종 재현 CLI. 서버 67개 테스트(격리 PostgreSQL 포함) 통과. 현재 상세는 `docs/job_recommendation.md`를 먼저 읽는다.
 후속 Flutter 연결도 완료했다. 기존 탐색 정렬 메뉴를 재사용해 추천순을 기본으로 사용하고 검색/직무/페이지 조회, 최신순/마감임박순을 유지한다. 스펙 변경 시 다시 조회하며 추천 미배포/오류를 일반 공고로 대체하지 않는다. 서버 67개 및 Flutter 135개 테스트 통과, Nest 빌드 통과, Flutter 정적 분석 문제 없음.

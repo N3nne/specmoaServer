@@ -40,6 +40,21 @@ JobApiClient client(Map<String, dynamic> data) => JobApiClient(
         (_) async => http.Response.bytes(utf8.encode(jsonEncode(data)), 200)));
 
 void main() {
+  test(
+      'v2 exploratory results retain the weak-evidence notice and are not empty',
+      () async {
+    final data = fixture()
+      ..['method'] = 'evidence-ranking-v2'
+      ..['state'] = 'exploratory'
+      ..['total'] = 1
+      ..['relevantCount'] = 0
+      ..['recommendationNotice'] = '탐색용 공고이며 높은 적합도를 뜻하지 않습니다.';
+    (data['items'] as List).first['score'] = 0;
+    final page = await client(data).fetchRecommendations();
+    expect(page.items.length, 1);
+    expect(page.recommendationState, 'exploratory');
+    expect(page.notice, contains('탐색용'));
+  });
   test('recommendation API sends filters, never an arbitrary user ID',
       () async {
     final api = JobApiClient(client: MockClient((request) async {

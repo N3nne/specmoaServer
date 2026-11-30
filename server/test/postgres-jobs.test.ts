@@ -13,6 +13,8 @@ import { JobPostingEntity } from '../src/jobs/entities/job-posting.entity';
 import { importJobs } from '../src/jobs/job-import';
 import { JobsService } from '../src/jobs/jobs.service';
 import { DemoJobSource } from '../src/jobs/providers/demo-job.source';
+import { PresentationJobSource } from '../src/jobs/providers/presentation-job.source';
+import { RecommendJobsDto } from '../src/jobs/dto/recommend-jobs.dto';
 import { UserSpecEntity } from '../src/specs/entities/user-spec.entity';
 
 test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters, ownership and missing-data comparisons', { skip: process.env.RUN_DB_TESTS !== 'true' }, async () => {
@@ -121,7 +123,7 @@ test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters
     assert.equal(recommendationResponse.status, 200);
     assert.equal(recommendationResponse.headers.get('cache-control'), 'no-store');
     const recommendations = await recommendationResponse.json();
-    assert.equal(recommendations.method, 'evidence-ranking-v1');
+    assert.equal(recommendations.method, 'evidence-ranking-v2');
     assert.equal(recommendations.items[0].job.occupation, 'backend');
     const recommendationPage = await (await request('/jobs/recommendations?limit=1&offset=1&occupation=backend&q=NestJS', a.accessToken)).json();
     assert.equal(recommendationPage.offset, 1);
@@ -215,6 +217,17 @@ test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters
     await request(`/specs/${saved.id}`, a.accessToken, undefined, 'DELETE');
     await request(`/specs/${certificate.id}`, a.accessToken, undefined, 'DELETE');
     assert.deepEqual((await (await request('/jobs/recommendations', a.accessToken)).json()).items, []);
+    const presentationSource = new PresentationJobSource();
+    await importJobs(repository, presentationSource, now);
+    assert.equal(await repository.countBy({ source: 'presentation' }), 40);
+    const arbitrary = await createSpec('work_experience', {
+      summary: '회계 전표와 월별 정산 자료를 관리하며 재무회계 ERP 업무를 담당했습니다.',
+    });
+    const presentationService = new JobsService(repository, app.get(DataSource).getRepository(UserSpecEntity), presentationSource);
+    const personalized = await presentationService.recommendations(a.user.id, new RecommendJobsDto());
+    assert.equal(personalized.candidateCount, 40);
+    assert.equal(personalized.items[0].job.occupation, 'accounting');
+    assert.ok(personalized.items[0].textMatch.evidence.some(field => field.specId === arbitrary.id));
   } finally {
     if (app) await app.close();
     if (database?.isInitialized) await database.destroy();
