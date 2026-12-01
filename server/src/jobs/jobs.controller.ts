@@ -1,8 +1,9 @@
-import { Controller, Get, Header, Headers, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { getUserIdFromHeaders } from '../common/request-user';
 import { ListJobsDto } from './dto/list-jobs.dto';
 import { JobsService } from './jobs.service';
 import { RecommendJobsDto } from './dto/recommend-jobs.dto';
+import { AiRecommendJobsDto, AiRecommendQueryDto } from './dto/ai-recommend-jobs.dto';
 
 @Controller('jobs')
 export class JobsController {
@@ -13,6 +14,20 @@ export class JobsController {
 
   @Get('facets')
   facets(@Query() query: ListJobsDto) { return this.jobs.facets(query); }
+
+  @Get('ai-status')
+  @Header('Cache-Control', 'no-store')
+  aiStatus(@Headers() headers: Record<string, unknown>) {
+    getUserIdFromHeaders(headers);
+    return this.jobs.aiAvailability();
+  }
+
+  @Post('ai-recommendations')
+  @Header('Cache-Control', 'no-store')
+  aiRecommendations(@Headers() headers: Record<string, unknown>, @Body() _body: AiRecommendJobsDto,
+    @Query() _query: AiRecommendQueryDto) {
+    return this.jobs.aiRecommendations(getUserIdFromHeaders(headers));
+  }
 
   @Get('recommendations')
   @Header('Cache-Control', 'no-store')

@@ -23,6 +23,7 @@
     "presentation:verify": "ts-node src/jobs/verify-presentation.ts",
     "presentation:start": "ts-node src/jobs/run-presentation.ts start",
     "presentation:accounts": "ts-node src/jobs/seed-presentation-personas.ts",
+    "presentation:ai-verify": "ts-node src/jobs/verify-presentation-ai.ts",
     "test": "node --test -r ts-node/register test/spec-policy.test.ts test/auth-spec-api.test.ts test/postgres-specs.test.ts test/jobs.test.ts test/postgres-jobs.test.ts test/ai.test.ts test/career.test.ts test/postgres-career.test.ts"
   },
   "dependencies": {

@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserSpecEntity } from '../specs/entities/user-spec.entity';
@@ -8,6 +9,7 @@ import { compareJob } from './job-match';
 import { recommendJobs } from './job-recommendation';
 import { RecommendJobsDto } from './dto/recommend-jobs.dto';
 import { JOB_SOURCE, JobSort, JobSource, JobStatus, jobStatus } from './job.types';
+import { PersonalJobAiService } from './personal-job-ai.service';
 
 @Injectable()
 export class JobsService {
@@ -15,6 +17,7 @@ export class JobsService {
     @InjectRepository(JobPostingEntity) private readonly jobs: Repository<JobPostingEntity>,
     @InjectRepository(UserSpecEntity) private readonly specs: Repository<UserSpecEntity>,
     @Inject(JOB_SOURCE) private readonly source: JobSource,
+    @Optional() private readonly ai?: PersonalJobAiService,
   ) {}
 
   async list(query: ListJobsDto) {
@@ -67,6 +70,34 @@ export class JobsService {
     const byId = new Map(jobs.map(job => [job.id, job]));
     return { ...this.metadata(), ...result, items: result.items.map(item => ({
       ...item, job: this.serialize(byId.get(item.jobId)!, now),
+    })) };
+  }
+
+  aiAvailability() {
+    return this.ai?.availability() ?? { enabled: false, mode: 'personal',
+      profileLabel: '내 스펙 기반 Gemini 추천', profileSummary: '발표용 AI 추천이 비활성화되어 있습니다.' };
+  }
+
+  async aiRecommendations(userId: string) {
+    if (!this.ai || this.source.source !== 'presentation') throw new ServiceUnavailableException('발표용 AI 추천 서비스가 준비되지 않았습니다.');
+    const now = new Date();
+    const jobs = await this.filtered(new ListJobsDto(), now).getMany();
+    const specs = await this.specs.findBy({ userId });
+    const result = await this.ai.recommend(userId, specs, jobs, now);
+    const fingerprint = (items: { id: string; updatedAt: Date }[]) => createHash('sha256')
+      .update(JSON.stringify([...items].sort((a, b) => a.id.localeCompare(b.id))
+        .map(item => Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))))).digest('hex');
+    const currentSpecs = await this.specs.findBy({ userId });
+    const currentJobs = await this.filtered(new ListJobsDto(), new Date()).getMany();
+    if (fingerprint(specs) !== fingerprint(currentSpecs) || fingerprint(jobs) !== fingerprint(currentJobs)) {
+      throw new ConflictException('분석 중 스펙이나 공고가 변경됐습니다. 다시 요청해주세요.');
+    }
+    const byId = new Map(jobs.map(job => [job.id, job]));
+    return { ...this.metadata(), ...result, generatedAt: result.generatedAt ?? now.toISOString(),
+      notice: result.notice ?? '분석할 스펙 또는 공고가 없습니다.', candidateCount: jobs.length,
+      recommendations: result.recommendations.map(item => ({
+      ...item, job: this.serialize(byId.get(item.jobId)!, now),
+      comparison: compareJob(byId.get(item.jobId)!, specs, now),
     })) };
   }
 

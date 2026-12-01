@@ -1,5 +1,7 @@
 # Gemini AI prototype
 
+Latest (2026-12-01): the exploration tab now uses opt-in recommendations from stored user specs through `/jobs/ai-recommendations` in the isolated local presentation environment. See [current personal Gemini contract](personal_gemini_recommendation.md). The fixed-profile API documented below remains a separate legacy developer demo; it is not the current personalized path.
+
 Updated: 2026-10-26 (Asia/Seoul)
 
 ## Scope

@@ -6,7 +6,7 @@
 
 - 기존 개발 데이터베이스와 Supabase 대신 무작위 이름 `specmoa_presentation_<32자리>` 로컬 DB를 생성했다.
 - 발표용 고정 공고 source=presentation 40개를 저장하고 기존 Nest 인증/스펙/추천 API를 사용한다. 발표 계정은 미리 정한 프로필 없이 새로 가입하여 어떤 유효한 스펙 필드든 입력할 수 있다.
-- `.env.presentation.local`은 Git 제외다. 기존 `.env`를 덮어쓰지 않으며 인증키는 무작위 생성한다. Gemini 및 공공데이터 키를 발표 프로세스에서 비워 외부 AI를 호출하지 않는다.
+- `.env.presentation.local`은 Git 제외다. 기존 `.env`를 덮어쓰지 않으며 인증키는 무작위 생성한다. 기본적으로 외부 키를 비운다. 후속 Gemini 작업에서는 별도 Git 제외 opt-in 설정으로만 Gemini 키를 읽고 명시적 생성 요청에 사용한다. [최신 Gemini 연결](personal_gemini_recommendation.md).
 - 최초 DB 생성 작업에서만 DB_SYNC=true로 현재 엔티티를 생성했다. 새로 생성한 DB임을 확인한 상태에서만 허용하고, 완료한 환경은 항상 DB_SYNC=false로 실행한다.
 - 재실행 시 DB marker/접속 대상/파일 형식을 검사하며 기존 데이터를 지우거나 재시드하지 않는다. 준비 실패 시 해당 실행이 생성한 무작위 이름 DB만 정리한다.
 - 원격 주소, 기존 specmoa_DB/postgres DB, URL의 라우팅 쿼리/해시를 거절한다.
@@ -54,4 +54,4 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3102
 
 에뮬레이터는 호스트 접근 주소 10.0.2.2를 사용한다. USB Android 실기기는 `adb reverse tcp:3102 tcp:3102` 후 localhost 주소를 포함하는 새 개발 빌드가 필요하다. 기존 0.2.1 APK는 Render 주소를 포함하므로 자동으로 전환되지 않는다.
 이번 단계에서는 실제 Flutter 창/휴대폰 화면을 실행하지 않았고 API 흐름까지만 검증했다. 다음 작업은 이 환경에 새 앱 빌드를 연결하여 입력→추천 목록→상세까지 실제 화면으로 확인하는 것이다.
-공개 배포/원격 DB 변경/Gemini 설명 생성은 이번 작업에 포함하지 않았다.
+공개 배포/원격 DB 변경은 포함하지 않았다. Gemini는 후속 작업으로 연결했고 실제 가상 계정 호출을 확인했다. 위 9개 일반 검증은 여전히 외부 호출 없이 동작한다.

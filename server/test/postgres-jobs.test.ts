@@ -118,6 +118,16 @@ test('PostgreSQL jobs: migration, idempotent seed, provider replacement, filters
     const backend = await repository.findOneByOrFail({ source: 'demo', externalId: originalItem.externalId });
     const saved = await (await request('/specs', a.accessToken, { type: 'project', data: { name: 'A 비공개 프로젝트', skills: ['TypeScript', 'NestJS'] } })).json();
     assert.equal((await request('/jobs/recommendations')).status, 401);
+    assert.equal((await request('/jobs/ai-recommendations', undefined, { allowExternalProcessing: true })).status, 401);
+    assert.equal((await request('/jobs/ai-status')).status, 401);
+    const aiStatus = await request('/jobs/ai-status', a.accessToken);
+    assert.equal(aiStatus.status, 200);
+    assert.equal((await aiStatus.json()).enabled, false);
+    assert.equal((await request('/jobs/ai-recommendations', a.accessToken, {})).status, 400);
+    assert.equal((await request('/jobs/ai-recommendations', a.accessToken, { allowExternalProcessing: false })).status, 400);
+    assert.equal((await request('/jobs/ai-recommendations?userId=other', a.accessToken, { allowExternalProcessing: true })).status, 400);
+    assert.equal((await request('/jobs/ai-recommendations', a.accessToken, { allowExternalProcessing: true, userId: b.user.id })).status, 400);
+    assert.equal((await request('/jobs/ai-recommendations', a.accessToken, { allowExternalProcessing: true })).status, 503);
     assert.equal((await request(`/jobs/recommendations?userId=${a.user.id}`, b.accessToken)).status, 400);
     const recommendationResponse = await request('/jobs/recommendations', a.accessToken);
     assert.equal(recommendationResponse.status, 200);

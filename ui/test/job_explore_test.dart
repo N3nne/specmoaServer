@@ -52,7 +52,7 @@ class _Jobs extends JobApiClient {
           offset: offset,
           limit: limit);
   @override
-  Future<AiDemoAvailability> fetchAiDemoStatus() async =>
+  Future<AiDemoAvailability> fetchPersonalAiStatus() async =>
       const AiDemoAvailability(
           enabled: false, profileLabel: '가상 백엔드 프로필', profileSummary: '가상 스펙');
   final requests =

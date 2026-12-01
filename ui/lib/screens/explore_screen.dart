@@ -232,7 +232,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final generation = ApiCredentials.generation;
     if (widget.userId == null) return;
     try {
-      final status = await widget.client.fetchAiDemoStatus();
+      final status = await widget.client.fetchPersonalAiStatus();
       if (!mounted ||
           account != _accountRevision ||
           generation != ApiCredentials.generation) {

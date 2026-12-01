@@ -33,6 +33,7 @@ import {
 import {
   Recommendation,
   validateRecommendations,
+  validateGroundedSubset,
 } from '../src/ai/recommendation-output';
 
 const now = new Date('2026-10-26T00:00:00+09:00');
@@ -74,6 +75,26 @@ const httpError = (status: number) => (error: unknown) =>
   error instanceof HttpException &&
   error.getStatus() === status &&
   !error.message.includes(secret);
+
+test('Gemini reports actual token metadata without exposing provider bodies', async () => {
+  const input = await demoRecommendationInput(DemoProfile.BACKEND, new Date('2026-12-01'));
+  const client = new GeminiClient(async () => new Response(JSON.stringify({ ...envelope(input),
+    usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 40, thoughtsTokenCount: 10, totalTokenCount: 170 },
+  })));
+  const result = await client.analyze(input, { apiKey: 'test-key', model: DEFAULT_GEMINI_MODEL });
+  assert.deepEqual(result.usage, { inputTokens: 120, outputTokens: 40, thinkingTokens: 10, totalTokens: 170 });
+});
+
+test('partial grounding drops unsupported quotes rather than repairing them', async () => {
+  const input = await demoRecommendationInput(DemoProfile.BACKEND, now);
+  const supported = valid(input)[0];
+  const wrong = { ...supported.reasons[0], specQuote: '없는 경험을 만들어낸 인용문' };
+  const result = validateGroundedSubset({ recommendations: [{ ...supported, reasons: [wrong, ...supported.reasons] }] }, input);
+  assert.equal(result.length, 1);
+  assert.deepEqual(result[0].reasons, supported.reasons);
+  assert.deepEqual(validateGroundedSubset({ recommendations: [{ ...supported, reasons: [wrong] }] }, input), []);
+  assert.throws(() => validateRecommendations({ recommendations: [{ ...supported, reasons: [wrong] }] }, input));
+});
 
 test('AI module has no repositories, user-data services or database imports', () => {
   assert.deepEqual(Reflect.getMetadata('imports', AiModule) ?? [], []);

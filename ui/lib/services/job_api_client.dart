@@ -12,6 +12,42 @@ class JobApiClient {
   const JobApiClient({http.Client? client}) : _client = client;
   final http.Client? _client;
 
+  Future<AiDemoAvailability> fetchPersonalAiStatus() async =>
+      AiDemoAvailability.personal(await _get('/jobs/ai-status', const {}));
+
+  Future<AiDemoResult> generatePersonalAi(
+      {required bool allowExternalProcessing}) async {
+    if (!allowExternalProcessing) {
+      throw ArgumentError('External processing consent is required');
+    }
+    final client = _client ?? AuthenticatedClient();
+    try {
+      final response = await client
+          .post(Uri.parse('${AppConfig.apiBaseUrl}/jobs/ai-recommendations'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'allowExternalProcessing': true}))
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw AiDemoApiException(
+            response.statusCode,
+            switch (response.statusCode) {
+              401 => '로그인이 만료되었습니다. 다시 로그인해주세요.',
+              409 => '분석 중 스펙이 변경되었습니다. 다시 생성해주세요.',
+              429 => 'AI 호출 한도에 도달했습니다. 나중에 다시 시도해주세요.',
+              503 => '발표용 AI 추천이 비활성화되어 있습니다.',
+              _ => 'AI 추천 근거를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.',
+            });
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Invalid personal AI response');
+      }
+      return AiDemoResult.personal(decoded);
+    } finally {
+      if (_client == null) client.close();
+    }
+  }
+
   Future<AiDemoAvailability> fetchAiDemoStatus() async =>
       AiDemoAvailability.fromJson(await _get('/ai/demo/status', const {}));
 

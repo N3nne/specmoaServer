@@ -13,7 +13,7 @@ async function main() {
   const app = await createPresentationApp();
   try {
     await app.listen(port, '127.0.0.1');
-    console.log(`Presentation API ready: http://127.0.0.1:${port}. Fixed fictional jobs; external AI disabled.`);
+    console.log(`Presentation API ready: http://127.0.0.1:${port}. Fixed fictional jobs; manual Gemini requests ${process.env.PRESENTATION_AI_ENABLED === 'true' ? 'enabled' : 'disabled'}.`);
   } catch (error) { await app.close(); throw error; }
 }
 

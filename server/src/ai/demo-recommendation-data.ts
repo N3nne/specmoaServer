@@ -40,7 +40,7 @@ export type DemoCandidate = EvidenceRecord & {
   comparison: ReturnType<typeof compareJob>;
 };
 export type RecommendationInput = {
-  profileId: DemoProfile;
+  profileId: string;
   specs: EvidenceRecord[];
   jobs: DemoCandidate[];
 };

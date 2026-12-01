@@ -11,6 +11,8 @@ import 'package:specmoa_zip_ui/models/job_data.dart';
 import 'package:specmoa_zip_ui/screens/explore_screen.dart';
 import 'package:specmoa_zip_ui/services/authenticated_client.dart';
 import 'package:specmoa_zip_ui/services/job_api_client.dart';
+import 'package:specmoa_zip_ui/services/user_spec_api_client.dart';
+import 'package:specmoa_zip_ui/widgets/job_ai_demo_section.dart';
 
 import 'fixtures/ai_demo_fixture.dart';
 import 'fixtures/job_comparison_fixture.dart';
@@ -34,7 +36,7 @@ class _Client extends JobApiClient {
   final opened = <String>[];
 
   @override
-  Future<AiDemoAvailability> fetchAiDemoStatus() async {
+  Future<AiDemoAvailability> fetchPersonalAiStatus() async {
     statuses++;
     return status == null
         ? AiDemoAvailability.fromJson(aiStatusFixture(enabled: enabled))
@@ -47,6 +49,13 @@ class _Client extends JobApiClient {
     return generate == null
         ? AiDemoResult.fromJson(aiResultFixture())
         : generate!();
+  }
+
+  @override
+  Future<AiDemoResult> generatePersonalAi(
+      {required bool allowExternalProcessing}) {
+    expect(allowExternalProcessing, isTrue);
+    return generateAiDemo();
   }
 
   @override
@@ -105,6 +114,74 @@ Future<void> _show(WidgetTester tester, _Client client,
 }
 
 void main() {
+  testWidgets('personal AI requires consent and clears changed-spec results',
+      (tester) async {
+    final client = _Client();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: JobAiDemoSection(
+                    userId: 'a',
+                    client: client,
+                    availability: const AiDemoAvailability(
+                        enabled: true,
+                        personalized: true,
+                        profileLabel: '내 스펙 기반 Gemini 추천',
+                        profileSummary: '가상 공고 40개 비교'))))));
+    await tester.pumpAndSettle();
+    expect(client.generations, 0);
+    await tester.tap(find.byTooltip('AI 추천 생성'));
+    await tester.pumpAndSettle();
+    expect(client.generations, 0);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(client.generations, 0);
+    await tester.tap(find.byTooltip('AI 추천 생성'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('동의하고 생성'));
+    await tester.pumpAndSettle();
+    expect(client.generations, 1);
+    expect(find.byKey(const ValueKey('ai-demo-carousel')), findsOneWidget);
+    UserSpecApiClient.changes.value++;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-demo-carousel')), findsNothing);
+    expect(client.generations, 1);
+  });
+
+  test('personal AI POST includes consent only and preserves DB job IDs',
+      () async {
+    final fixture = aiResultFixture(count: 1);
+    final item = (fixture['items'] as List).first as Map<String, dynamic>;
+    final job = aiResolvedJobFixture();
+    job['source'] = 'presentation';
+    final personal = {
+      ...fixture,
+      'method': 'gemini-grounded-v1',
+      'source': 'presentation',
+      'state': 'ranked',
+      'candidateCount': 40,
+      'recommendations': [
+        {...item, 'jobId': job['id'], 'job': job}
+      ]
+    };
+    var calls = 0;
+    final client = JobApiClient(client: MockClient((request) async {
+      calls++;
+      expect(request.url.path, '/jobs/ai-recommendations');
+      expect(jsonDecode(request.body), {'allowExternalProcessing': true});
+      return _json(personal, 201);
+    }));
+    await expectLater(client.generatePersonalAi(allowExternalProcessing: false),
+        throwsArgumentError);
+    expect(calls, 0);
+    final result =
+        await client.generatePersonalAi(allowExternalProcessing: true);
+    expect(result.items.single.jobId, job['id']);
+    expect(calls, 1);
+    ((personal['recommendations'] as List).first as Map)['jobId'] = 'wrong';
+    expect(() => AiDemoResult.personal(personal), throwsFormatException);
+  });
+
   tearDown(() {
     ApiCredentials.accessToken = null;
   });

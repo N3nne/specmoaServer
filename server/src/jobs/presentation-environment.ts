@@ -33,12 +33,25 @@ export async function loadPresentationEnvironment() {
     NODE_ENV: 'test', DB_SCHEMA: 'public', DB_SSL: 'false', DB_SYNC: 'false',
     JOBS_SOURCE: 'presentation', AI_DEMO_ENABLED: 'false', GEMINI_API_KEY: '',
     QNET_SERVICE_KEY: '', EXTERNAL_CERT_API_KEY: '',
+    PRESENTATION_AI_ENABLED: 'false',
   });
   const db = await new DataSource({ type: 'postgres', url: env.DATABASE_URL }).initialize();
   try {
     const rows = await db.query('SELECT shobj_description(oid, $1) AS marker FROM pg_database WHERE datname = current_database()', ['pg_database']);
     if (rows[0]?.marker !== marker) throw new Error('Presentation database marker mismatch.');
   } finally { await db.destroy(); }
+  let ai: Record<string, string>;
+  try { ai = parse(await readFile(resolve(__dirname, '../../.env.presentation-ai.local'))); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  if (ai.PRESENTATION_AI_ENABLED === 'true') {
+    const privateConfig = parse(await readFile(resolve(__dirname, '../../.env')));
+    if (!privateConfig.GEMINI_API_KEY?.trim()) throw new Error('Gemini key is required for opted-in presentation AI.');
+    Object.assign(process.env, { PRESENTATION_AI_ENABLED: 'true', GEMINI_API_KEY: privateConfig.GEMINI_API_KEY,
+      GEMINI_MODEL: ai.GEMINI_MODEL || privateConfig.GEMINI_MODEL || 'gemini-3.5-flash-lite' });
+  }
 }
 
 export async function createPresentationApp() {

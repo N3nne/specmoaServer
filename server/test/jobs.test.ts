@@ -17,6 +17,10 @@ import { RecommendJobsDto } from '../src/jobs/dto/recommend-jobs.dto';
 import { PresentationJobSource } from '../src/jobs/providers/presentation-job.source';
 import { assertPresentationDatabase } from '../src/jobs/presentation-environment';
 import { validatedPresentationPersonas } from '../src/jobs/presentation-personas';
+import { PersonalJobAiService, personalAiInput } from '../src/jobs/personal-job-ai.service';
+import { GeminiClient } from '../src/ai/gemini.client';
+import { ConfigService } from '@nestjs/config';
+import { UserSpecEntity } from '../src/specs/entities/user-spec.entity';
 
 test('recommendation DTO rejects identity injection and invalid limits', () => {
   for (const query of [{ limit: 0 }, { limit: 21 }, { userId: 'other' }, { limit: 'NaN' }]) {
@@ -46,6 +50,86 @@ test('three fictional presentation accounts have valid optional specs and 2 to 4
     assert.ok(person.specs.some(spec => spec.type === SpecType.WORK_EXPERIENCE));
     assert.ok(person.specs.some(spec => spec.type === SpecType.EDUCATION_RECORD));
   }
+});
+
+const aiConfig = () => new ConfigService({ PRESENTATION_AI_ENABLED: 'true', NODE_ENV: 'test',
+  JOBS_SOURCE: 'presentation', PRESENTATION_ENV: 'specmoa-isolated-presentation-v1',
+  GEMINI_API_KEY: 'test-only-not-a-real-key', GEMINI_MODEL: 'gemini-3.5-flash-lite' });
+const aiSpec = () => Object.assign(new UserSpecEntity(), { id: 'private-spec-id', type: SpecType.PROJECT,
+  updatedAt: now, data: { name: '가상 프로젝트', action: '주문 API와 데이터베이스를 설계했습니다.',
+    skills: ['NestJS'], repositoryUrl: 'https://private.example', certificateNumber: 'private-number' } });
+const aiJobs = async () => (await new PresentationJobSource().load(now))
+  .map(item => Object.assign(asJob(item), { id: item.externalId, synthetic: true }));
+
+test('personal Gemini input supports arbitrary stored text, aliases IDs and excludes private identifiers', async () => {
+  const prepared = personalAiInput([aiSpec()], await aiJobs(), new Date('2026-12-01'));
+  const wire = JSON.stringify({ specs: prepared.input.specs, jobs: prepared.input.jobs.map(job => ({ fields: job.fields })) });
+  assert.equal(prepared.input.jobs.length, 40);
+  assert.equal(prepared.input.specs[0].fields['data.action'], aiSpec().data.action);
+  for (const privateText of ['private-spec-id', 'private.example', 'private-number']) assert.equal(wire.includes(privateText), false);
+  assert.equal(prepared.input.profileId, 'presentation-user');
+});
+
+test('personal Gemini caches per account and content, returns usage and recomputes edited text', async () => {
+  let calls = 0;
+  const provider = { analyze: async (input: ReturnType<typeof personalAiInput>['input']) => {
+    calls++;
+    return { recommendations: [{ jobId: input.jobs[0].id, cautions: [], reasons: [{
+      specId: input.specs[0].id, specField: 'data.action', specQuote: input.specs[0].fields['data.action'],
+      jobField: 'title', jobQuote: input.jobs[0].fields.title, explanation: 'API 개발 경험과 관련된 업무입니다.',
+    }] }], usage: { inputTokens: 100, outputTokens: 40, thinkingTokens: 0, totalTokens: 140 } };
+  } } as unknown as GeminiClient;
+  const service = new PersonalJobAiService(aiConfig(), provider);
+  const jobs = await aiJobs();
+  const specs = [aiSpec()];
+  const first = await service.recommend('user-a', specs, jobs, now);
+  assert.equal(first.providerCalled, true);
+  assert.equal(first.recommendations[0].reasons[0].specId, specs[0].id);
+  const cached = await service.recommend('user-a', specs, jobs, now);
+  assert.equal(cached.cached, true); assert.equal(cached.providerCalled, false);
+  assert.equal(cached.usage?.totalTokens, 140); assert.equal(calls, 1);
+  specs[0].data.action = '다른 프로젝트에서 주문 API를 구현했습니다.';
+  await service.recommend('user-a', specs, jobs, now);
+  assert.equal(calls, 2);
+  await service.recommend('user-b', specs, jobs, now);
+  assert.equal(calls, 3);
+});
+
+test('personal Gemini is opt-in, disabled for production and never calls for empty input', async () => {
+  let calls = 0;
+  const provider = { analyze: async () => { calls++; throw new Error('Must not call'); } } as unknown as GeminiClient;
+  const config = aiConfig();
+  const service = new PersonalJobAiService(config, provider);
+  assert.equal((await service.recommend('a', [], await aiJobs(), now)).providerCalled, false);
+  const disabled = new PersonalJobAiService(new ConfigService({ NODE_ENV: 'production' }), provider);
+  await assert.rejects(disabled.recommend('a', [aiSpec()], await aiJobs(), now));
+  assert.equal(calls, 0);
+});
+
+test('personal Gemini rejects forged evidence without caching a fabricated result', async () => {
+  let calls = 0;
+  const provider = { analyze: async () => { calls++; return { recommendations: [{
+    jobId: 'unknown-job', reasons: [], cautions: [],
+  }], usage: { inputTokens: 1, outputTokens: 1, thinkingTokens: 0, totalTokens: 2 } }; } } as unknown as GeminiClient;
+  const service = new PersonalJobAiService(aiConfig(), provider);
+  await assert.rejects(service.recommend('a', [aiSpec()], await aiJobs(), now));
+  await assert.rejects(service.recommend('a', [aiSpec()], await aiJobs(), now));
+  assert.equal(calls, 2);
+});
+
+test('personal Gemini coalesces identical pending requests and blocks concurrent different callers', async () => {
+  let release!: (value: unknown) => void;
+  let calls = 0;
+  const pending = new Promise(resolve => { release = resolve; });
+  const provider = { analyze: async () => { calls++; return pending; } } as unknown as GeminiClient;
+  const service = new PersonalJobAiService(aiConfig(), provider);
+  const jobs = await aiJobs();
+  const first = service.recommend('a', [aiSpec()], jobs, now);
+  const same = service.recommend('a', [aiSpec()], jobs, now);
+  await assert.rejects(service.recommend('b', [aiSpec()], jobs, now));
+  release({ recommendations: [], usage: { inputTokens: 1, outputTokens: 1, thinkingTokens: 0, totalTokens: 2 } });
+  await Promise.all([first, same]);
+  assert.equal(calls, 1);
 });
 
 test('ranking personalizes all 40 fictional postings with traceable owned evidence', async () => {

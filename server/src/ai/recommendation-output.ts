@@ -160,3 +160,27 @@ export function validateRecommendations(
     };
   });
 }
+
+// Keep only individually grounded reasons. A bad quote is never repaired or fabricated.
+export function validateGroundedSubset(raw: unknown, input: RecommendationInput): Recommendation[] {
+  const root = object(raw, ['recommendations']);
+  if (!Array.isArray(root.recommendations) || root.recommendations.length > 3) throw new Error('Invalid recommendation count.');
+  const accepted: Recommendation[] = [];
+  for (const value of root.recommendations) {
+    try {
+      const item = object(value, ['jobId', 'reasons', 'cautions']);
+      if (!Array.isArray(item.reasons) || item.reasons.length > 3 || !item.reasons.length) continue;
+      const reasons: RecommendationReason[] = [];
+      for (const reason of item.reasons) {
+        try {
+          const [verified] = validateRecommendations({ recommendations: [{ ...item, reasons: [reason] }] }, input);
+          reasons.push(verified.reasons[0]);
+        } catch { /* Unsupported evidence is omitted, never treated as a verified reason. */ }
+      }
+      if (!reasons.length) continue;
+      const [verified] = validateRecommendations({ recommendations: [{ ...item, reasons }] }, input);
+      if (!accepted.some(existing => existing.jobId === verified.jobId)) accepted.push(verified);
+    } catch { /* Reject malformed/unknown jobs rather than manufacturing replacements. */ }
+  }
+  return accepted;
+}

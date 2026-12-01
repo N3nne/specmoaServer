@@ -7,6 +7,7 @@ import '../models/ai_demo_data.dart';
 import '../screens/job_detail_screen.dart';
 import '../services/authenticated_client.dart';
 import '../services/job_api_client.dart';
+import '../services/user_spec_api_client.dart';
 
 class JobAiDemoSection extends StatefulWidget {
   const JobAiDemoSection(
@@ -26,12 +27,31 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
   AiDemoResult? _result;
   String? _error, _opening;
   bool _loading = false;
+  bool _confirming = false;
   int _revision = 0;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    UserSpecApiClient.changes.addListener(_specsChanged);
+    if (!widget.availability.personalized) _load();
+  }
+
+  void _specsChanged() {
+    if (!widget.availability.personalized) return;
+    setState(() {
+      _revision++;
+      _result = null;
+      _error = null;
+      _loading = false;
+      _opening = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    UserSpecApiClient.changes.removeListener(_specsChanged);
+    super.dispose();
   }
 
   @override
@@ -43,12 +63,41 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
       _result = null;
       _loading = false;
       _opening = null;
-      _load();
+      if (!widget.availability.personalized) _load();
     }
   }
 
   Future<void> _load() async {
-    if (_loading) return;
+    if (_loading || _confirming) return;
+    final account = widget.userId;
+    final consentGeneration = ApiCredentials.generation;
+    final consentRevision = _revision;
+    if (widget.availability.personalized) {
+      _confirming = true;
+      final accepted = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                title: const Text('AI 추천 생성'),
+                content: const Text(
+                    '등록한 스펙의 직무 관련 텍스트와 가상 공고를 Google Gemini로 전송합니다. 자격증 번호·연락처·URL은 제외하지만 본문에 적은 개인정보는 완전히 제거되지 않을 수 있습니다. 전송하고 추천을 생성할까요?'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('취소')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('동의하고 생성'))
+                ],
+              ));
+      _confirming = false;
+      if (!mounted ||
+          accepted != true ||
+          account != widget.userId ||
+          consentGeneration != ApiCredentials.generation ||
+          consentRevision != _revision) {
+        return;
+      }
+    }
     final revision = ++_revision;
     final generation = ApiCredentials.generation;
     setState(() {
@@ -56,7 +105,10 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
       _error = null;
     });
     try {
-      final result = await widget.client.generateAiDemo();
+      final result = widget.availability.personalized
+          ? await widget.client
+              .generatePersonalAi(allowExternalProcessing: true)
+          : await widget.client.generateAiDemo();
       if (!mounted ||
           revision != _revision ||
           generation != ApiCredentials.generation) {
@@ -90,8 +142,9 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
     final generation = ApiCredentials.generation;
     setState(() => _opening = recommendation.externalId);
     try {
-      final job =
-          await widget.client.fetchDemoDetail(recommendation.externalId);
+      final job = recommendation.jobId == null
+          ? await widget.client.fetchDemoDetail(recommendation.externalId)
+          : await widget.client.fetchDetail(recommendation.jobId!);
       if (!mounted ||
           userId != widget.userId ||
           revision != _revision ||
@@ -183,7 +236,10 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
                                         child: Text(
                                             _loading
                                                 ? 'AI 추천 생성 중'
-                                                : '가상 스펙 AI 시연',
+                                                : widget.availability
+                                                        .personalized
+                                                    ? '내 스펙 AI 추천'
+                                                    : '가상 스펙 AI 시연',
                                             style: _style(11, foreground,
                                                 weight: FontWeight.w500,
                                                 height: 1.5))),
@@ -193,7 +249,9 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
                             style: _style(11, foreground.withValues(alpha: .8),
                                 height: 1.5)),
                         IconButton(
-                            tooltip: 'AI 추천 새로고침',
+                            tooltip: widget.availability.personalized
+                                ? 'AI 추천 생성'
+                                : 'AI 추천 새로고침',
                             onPressed: _loading ? null : _load,
                             constraints: const BoxConstraints.tightFor(
                                 width: 28, height: 24),
@@ -271,7 +329,10 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
                           Expanded(
                               child: Text(
                                   _error ??
-                                      '가상 스펙·가상 공고 전용입니다. 실제 내 스펙은 전송하지 않습니다. AI 설명은 틀릴 수 있습니다.',
+                                      (widget.availability.personalized
+                                          ? result?.notice ??
+                                              '생성 버튼을 누르고 전송에 동의하면 분석합니다. 합격 확률이 아닌 직무 관련성 추천입니다.'
+                                          : '가상 스펙·가상 공고 전용입니다. 실제 내 스펙은 전송하지 않습니다. AI 설명은 틀릴 수 있습니다.'),
                                   style:
                                       _style(11, foreground, height: 1.625))),
                         ])),
@@ -286,7 +347,12 @@ class _JobAiDemoSectionState extends State<JobAiDemoSection> {
             child: Text('AI 추천 공고 · 시연',
                 style:
                     _style(16, text, weight: FontWeight.w700, headline: true))),
-        Text(result?.cached == true ? '저장된 결과' : '가상 프로필 기준',
+        Text(
+            result?.cached == true
+                ? '저장된 결과'
+                : widget.availability.personalized
+                    ? '내 스펙 기준'
+                    : '가상 프로필 기준',
             style: _style(11, primary, weight: FontWeight.w500)),
       ]),
       const SizedBox(height: 12),
@@ -402,7 +468,7 @@ class _RecommendationCard extends StatelessWidget {
                 Expanded(
                     child: Text('AI 추천 ${item.rank}순위',
                         style: _style(12, primary, weight: FontWeight.w700))),
-                Text('가상 스펙',
+                Text(item.jobId == null ? '가상 스펙' : '내 스펙',
                     style: _style(10, primary, weight: FontWeight.w500)),
               ])),
           const SizedBox(height: 10),
