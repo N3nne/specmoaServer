@@ -16,6 +16,7 @@ import { recommendJobs } from '../src/jobs/job-recommendation';
 import { RecommendJobsDto } from '../src/jobs/dto/recommend-jobs.dto';
 import { PresentationJobSource } from '../src/jobs/providers/presentation-job.source';
 import { assertPresentationDatabase } from '../src/jobs/presentation-environment';
+import { validatedPresentationPersonas } from '../src/jobs/presentation-personas';
 
 test('recommendation DTO rejects identity injection and invalid limits', () => {
   for (const query of [{ limit: 0 }, { limit: 21 }, { userId: 'other' }, { limit: 'NaN' }]) {
@@ -33,6 +34,18 @@ test('presentation setup only accepts isolated local database names without rout
     `postgresql://localhost/${name}?host=example.com`, `https://localhost/${name}`,
     'postgresql://localhost/postgres', `postgresql://localhost/${name}#extra`,
   ]) assert.throws(() => assertPresentationDatabase(value));
+});
+
+test('three fictional presentation accounts have valid optional specs and 2 to 4 certificates', () => {
+  const people = validatedPresentationPersonas();
+  assert.equal(people.length, 3);
+  assert.equal(new Set(people.map(person => person.email)).size, 3);
+  assert.deepEqual(people.map(person => person.specs.filter(spec => spec.type === SpecType.CERTIFICATION).length), [3, 4, 3]);
+  for (const person of people) {
+    assert.ok(person.specs.some(spec => spec.type === SpecType.PROJECT));
+    assert.ok(person.specs.some(spec => spec.type === SpecType.WORK_EXPERIENCE));
+    assert.ok(person.specs.some(spec => spec.type === SpecType.EDUCATION_RECORD));
+  }
 });
 
 test('ranking personalizes all 40 fictional postings with traceable owned evidence', async () => {

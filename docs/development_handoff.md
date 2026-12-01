@@ -4,6 +4,9 @@
 
 ## 현재 요청
 
+최신 완료: 사용자 요청으로 로컬 발표 DB에 대학생 A(IT)/B(생산·설비)/C(마케팅·영업) 계정을 생성했다. ID는 a/b/c@specmoa.test, 자격증은 3/4/3개, 학력·프로젝트·인턴·교육/활동을 포함해 각 스펙 8건. fixture와 재실행 명령 presentation:accounts를 GitHub에 기록한다. 실제 3102 서버 로그인/스펙/추천 검증, 중복 실행 보존 검증 완료. 비밀번호는 채팅 안내 및 Git 제외 .env.presentation-accounts.local에만 저장하고 문서/커밋에 적지 않는다. 상세는 presentation_personas.md 참조.
+서버 72개 테스트 및 build 통과. 기존 Render/Supabase에 계정을 만들지 않았으며 0.2.1 APK에서는 아직 로그인 불가. 휴대폰 연결도 현재 없다. 다음은 로컬 발표 API로 연결한 앱 실행 검증 또는 별도 승인된 배포 작업이다.
+
 최신 후속 완료: 로컬 발표 실행 환경을 별도 구축했다. `presentation:prepare/verify/start` 명령, marker로 구분되는 무작위 이름 로컬 DB, 고정 공고 40개, Git 제외 `.env.presentation.local`. 실제 API 흐름 9개(가입/서로 다른 자유 입력/수정/삭제/탐색 모드/계정 격리/임시 데이터 정리) 통과, 서버 전체 71개 테스트 및 build 통과.
 발표 API를 127.0.0.1:3102에서 숨김 백그라운드로 실행했고 /health ok 확인. 기존 DB/클라우드는 미변경. 다음 실제 단계는 이 환경에 Flutter 새 개발 빌드를 연결해 화면 동작 확인이다. 기존 0.2.1 APK는 계속 Render 사용. 이번에 Flutter 실기기 실행은 하지 않았다. 자세한 재개/실행법은 presentation_environment.md 참조.
 
