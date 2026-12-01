@@ -42,7 +42,7 @@ void main() {
         Offset? notificationPosition;
         Offset? settingsPosition;
         var tapped = 0;
-        for (final section in ['My Spec', '타이머', '탐색', '마이']) {
+        for (final section in ['내 스펙', '타이머', '탐색', '마이']) {
           await tester.pumpWidget(MaterialApp(
             theme: AppTheme.light(),
             home: MediaQuery(
@@ -126,7 +126,7 @@ void main() {
           bottom: false,
           child: Column(children: [
             MainTabHeader(
-                section: 'My Spec', onNotifications: () {}, onSettings: () {}),
+                section: '내 스펙', onNotifications: () {}, onSettings: () {}),
             Expanded(child: MySpecScreen(client: _Specs())),
           ]),
         ),

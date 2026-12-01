@@ -30,7 +30,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<JobPosting> _items = const [];
   JobPage? _page;
   String? _occupation;
-  String _sort = 'recommended';
+  String _sort = 'latest';
   String _lastText = '';
   bool _wasComposing = false;
   bool _loading = true;
@@ -66,7 +66,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _lastText = '';
       _wasComposing = false;
       _occupation = null;
-      _sort = 'recommended';
+      _sort = 'latest';
       _occupations = const [];
       _items = const [];
       _page = null;
@@ -184,6 +184,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               occupation: _occupation,
               sort: _sort,
               offset: offset,
+              limit: 100,
             );
       if (!mounted ||
           revision != _revision ||

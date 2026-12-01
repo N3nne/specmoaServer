@@ -113,10 +113,38 @@ Future<void> _show(WidgetTester tester, _Jobs client,
 }
 
 void main() {
-  testWidgets('default recommendation reloads after a spec change',
+  testWidgets(
+      'all forty jobs remain browsable without recommendation filtering',
+      (tester) async {
+    final client = _Jobs()
+      ..load = ((q, occupation, sort, offset) async =>
+          _page(List.generate(40, (index) => _job('all-$index'))));
+    await _show(tester, client);
+    expect(find.text('40건'), findsOneWidget);
+    expect(client.requests.single.sort, 'latest');
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('all-39')), 700,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const ValueKey('job-feed')),
+                matching: find.byType(Scrollable))
+            .first);
+    expect(find.byKey(const ValueKey('all-39')), findsOneWidget);
+  });
+
+  testWidgets(
+      'default feed shows all jobs; recommendation reloads after a spec change',
       (tester) async {
     final client = _Jobs();
     await _show(tester, client);
+    expect(client.requests.last.sort, 'latest');
+    final allJobsCount = client.requests.length;
+    UserSpecApiClient.changes.value++;
+    await tester.pumpAndSettle();
+    expect(client.requests.length, allJobsCount);
+    await tester.tap(find.byTooltip('공고 정렬'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('추천순').last);
+    await tester.pumpAndSettle();
     expect(client.requests.last.sort, 'recommended');
     final count = client.requests.length;
     UserSpecApiClient.changes.value++;

@@ -53,7 +53,7 @@ class _SpecTypeSelectionScreenState extends State<SpecTypeSelectionScreen> {
                       Navigator.pop(context);
                     }
                   }),
-              title: const Text('자격증 등록',
+              title: const Text('스펙 등록',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
           body: Align(
               alignment: Alignment.topCenter,
@@ -63,7 +63,7 @@ class _SpecTypeSelectionScreenState extends State<SpecTypeSelectionScreen> {
                     Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('STEP ${step2 ? 2 : 1} OF 2',
+                          Text('총 2단계 중 ${step2 ? 2 : 1}단계',
                               style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,

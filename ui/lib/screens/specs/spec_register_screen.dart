@@ -204,13 +204,7 @@ class _SpecRegisterScreenState extends State<SpecRegisterScreen> {
                 child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                        widget.type == SpecType.certification
-                            ? 'Certificate Detail Entry'
-                            : widget.type == SpecType.languageScore
-                                ? 'Spec Information Input'
-                                : widget.type.isExamScore
-                                    ? '스펙 정보 입력'
-                                    : 'Activity Experience Form',
+                        '${widget.type.label} ${widget.initial == null ? '등록' : '수정'}',
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

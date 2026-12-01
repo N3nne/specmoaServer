@@ -133,6 +133,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       for (final section in specForms[type]!.sections) {
+        expect(
+            find.descendant(
+                of: find.byType(AppBar),
+                matching: find.text('${type.label} 등록')),
+            findsOneWidget);
         for (final field in section.fields) {
           final finder = find.byKey(ValueKey('spec-field-${field.key}'));
           if (finder.evaluate().isNotEmpty) {

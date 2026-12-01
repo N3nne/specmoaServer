@@ -4,6 +4,8 @@
 
 ## 현재 요청
 
+2026-12-01 최신: 시스템 구조·추천 흐름 PNG를 새로 작성하고 기존 recommendation_flow.png를 교체했다. 탐색 기본 정렬 latest/전체 공고 최대 100건 조회, 등록·수정/내 스펙/단계 제목 한글화, 앱 0.2.2+6. Flutter 139개 테스트·정적 분석·APK release 빌드 통과. 연결된 S24에 업데이트 설치 후 가상 A 로그인, 전체 40건, 한글 자격증 등록 제목 확인. 현재 APK는 localhost:3102 + USB reverse 전용이며 Render/Supabase/main은 그대로다. 공개 APK 릴리스를 하지 않았다. 정확한 해시·설치 범위는 prototype_release_v0.2.2.md 참조.
+
 최신 완료: 실제 저장 스펙을 사용하는 Gemini 추천 서버와 기존 Flutter 탐색 AI 영역을 연결했다. 고정 가상 공고 40개, 최대 3개 추천, 인용 검사, 외부 전송 동의, 사용자/내용별 캐시, 토큰 사용량을 구현했다. 서버 79개(격리 PostgreSQL 포함)·Flutter 138개 테스트 통과. 실제 A/B/C 호출 및 캐시 검증 완료. 새 계약·실제 토큰·실패 내역·실행 설정은 personal_gemini_recommendation.md를 우선 읽는다. 기존 APK/Render/Supabase/main은 변경하지 않았다. 다음은 로컬 API에 연결한 Flutter 실제 실행 검증이다.
 
 최신 완료: 사용자 요청으로 로컬 발표 DB에 대학생 A(IT)/B(생산·설비)/C(마케팅·영업) 계정을 생성했다. ID는 a/b/c@specmoa.test, 자격증은 3/4/3개, 학력·프로젝트·인턴·교육/활동을 포함해 각 스펙 8건. fixture와 재실행 명령 presentation:accounts를 GitHub에 기록한다. 실제 3102 서버 로그인/스펙/추천 검증, 중복 실행 보존 검증 완료. 비밀번호는 채팅 안내 및 Git 제외 .env.presentation-accounts.local에만 저장하고 문서/커밋에 적지 않는다. 상세는 presentation_personas.md 참조.

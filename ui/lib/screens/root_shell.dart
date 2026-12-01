@@ -39,7 +39,7 @@ class _RootShellState extends State<RootShell> {
         child: Column(
           children: [
             MainTabHeader(
-              section: const ['My Spec', '타이머', '탐색', '마이'][_selectedIndex],
+              section: const ['내 스펙', '타이머', '탐색', '마이'][_selectedIndex],
               onNotifications: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const NotificationSettingsScreen(),
