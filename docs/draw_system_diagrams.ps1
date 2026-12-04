@@ -77,23 +77,23 @@ Arrow 1650 525 1350 525 '#43825C'
 Text '③ 저장된 데이터 반환' 1355 540 295 60 25 '#236743'
 Text '앱은 DB에 직접 접속하지 않습니다. DB 비밀번호와 Gemini 키는 서버에서만 사용합니다.' 60 665 2080 65 30
 Rule 775
-Text '현재 발표용 APK · 로컬 실행' 60 815 1300 60 36 '#245C91' $true
+Text 'AI 추천 요청' 60 815 1300 60 36 '#245C91' $true
 Box 60 955 470 265 '#EDF4FC' '#A9C6E5'
-Text '연결된 휴대폰' 90 980 410 55 34 '#245C91' $true
-Text "Flutter 앱`nAPI 주소: 127.0.0.1:3102" 90 1060 410 100 28
+Text '사용자 휴대폰' 90 980 410 55 34 '#245C91' $true
+Text "Flutter 앱`n인터넷으로 추천 요청" 90 1060 410 100 28
 Box 865 930 470 315 '#F5F7FA'
-Text '개발 PC' 895 955 410 55 34 '#245C91' $true
-Text "NestJS 서버 + 로컬 PostgreSQL`n`n별도 발표 DB · 가상 공고 40개`n저장된 스펙을 읽어 추천 요청" 895 1028 410 190 27
+Text 'Render' 895 955 410 55 34 '#245C91' $true
+Text "NestJS 서버`n`nSupabase의 내 스펙·공고 조회`n추천 근거 검사 후 앱에 반환" 895 1028 410 190 27
 Box 1670 955 470 265 '#F1EFF8' '#C7BEDD'
 Text 'Google Gemini' 1700 980 410 55 34 '#654A8A' $true
 Text "동의한 추천 요청만 분석`n추천 순서 · 이유 반환" 1700 1060 410 110 29
 Arrow 545 1050 845 1050
-Text "USB 연결`nadb reverse" 580 940 260 100 28 '#245C91'
+Text "데이터 · Wi-Fi`nHTTPS" 580 940 260 100 28 '#245C91'
 Arrow 845 1160 545 1160
 Arrow 1350 1050 1650 1050 '#80649C'
 Text "스펙 + 공고 전송`nHTTPS" 1380 940 265 100 28 '#654A8A'
 Arrow 1650 1160 1350 1160 '#80649C'
-Text '이번 APK는 PC·USB 연결이 필요합니다. 최신 Gemini 기능은 아직 Render에 배포하지 않았습니다.' 60 1300 2080 65 30
+Text 'PC·USB 없이 사용합니다. Gemini 키는 Render 서버에만 저장하고, 추천 생성에 동의했을 때 호출합니다.' 60 1300 2080 65 30
 Save 'system_architecture.png'
 
 Canvas 1570
@@ -129,13 +129,13 @@ Text 'personalAiInput(specs, jobs, now)' 85 1320 480 40 23 '#245C91' $false $tru
 Arrow 605 1130 655 1130 '#80649C'
 Box 670 950 650 430 '#F1EFF8' '#C7BEDD'
 Text 'Gemini · 추천 선택' 695 970 600 50 32 '#654A8A' $true
-Text "스펙과 공고의 직무 관련성 판단`n관련 있는 공고 최대 3개 선택`n적합한 순서 + 원문 인용 + 이유 반환" 695 1045 600 150 28
+Text "스펙과 공고의 직무 관련성 판단`n관련 있는 공고 최대 3개 선택`n적합한 순서 + 근거 ID + 이유 반환" 695 1045 600 150 28
 Text 'gemini.client.ts · 실제 지시문' 695 1230 600 38 22 '#52616F'
 Text "Return at most 3 relevant supplied jobs,`nbest fit first; return an empty list`nif none has supporting evidence." 695 1280 600 95 23 '#654A8A' $false $true
 Arrow 1335 1130 1385 1130 '#80649C'
 Box 1400 950 740 430 '#EDF4FC' '#A9C6E5'
 Text '서버 · 검사 후 앱으로 반환' 1425 970 690 50 32 '#245C91' $true
-Text "원문에 없는 인용·없는 공고 제거`n남은 결과는 Gemini 순서 유지`n기존 조건 비교도 함께 표시`n같은 입력은 15분간 저장 결과 사용" 1425 1045 690 205 28
+Text "근거 ID를 확인하고 원문 인용 연결`n검사한 결과는 Gemini 순서 유지`n기존 조건 비교도 함께 표시`n같은 입력은 15분간 저장 결과 사용" 1425 1045 690 205 28
 Text 'personal-job-ai.service.ts · 실제 코드' 1425 1250 690 38 22 '#52616F'
 Text (Source 'server/src/jobs/personal-job-ai.service.ts' 'validateRecommendations({ recommendations: result.recommendations }, input);' 1) 1425 1300 690 75 21 '#245C91' $false $true
 Text '두 방식의 점수·순위를 합산하지 않습니다. 추천은 합격 확률이 아닙니다.' 60 1455 2080 70 32 '#202B36' $true

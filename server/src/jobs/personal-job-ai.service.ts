@@ -58,9 +58,11 @@ export class PersonalJobAiService {
   constructor(private readonly config: ConfigService, private readonly client: GeminiClient) {}
 
   availability() {
+    const scopeAllowed = this.config.get('NODE_ENV') === 'production'
+      ? this.config.get('PERSONAL_AI_CLOUD_ENABLED') === 'true'
+      : this.config.get('PRESENTATION_ENV') === 'specmoa-isolated-presentation-v1';
     const enabled = this.config.get('PRESENTATION_AI_ENABLED') === 'true' &&
-      this.config.get('NODE_ENV') !== 'production' && this.config.get('JOBS_SOURCE') === 'presentation' &&
-      this.config.get('PRESENTATION_ENV') === 'specmoa-isolated-presentation-v1' &&
+      scopeAllowed && this.config.get('JOBS_SOURCE') === 'presentation' &&
       !!this.config.get<string>('GEMINI_API_KEY', '').trim() &&
       GEMINI_MODELS.includes(this.config.get<string>('GEMINI_MODEL', DEFAULT_GEMINI_MODEL));
     return { enabled, mode: 'personal', profileLabel: '내 스펙 기반 Gemini 추천',
@@ -68,9 +70,7 @@ export class PersonalJobAiService {
   }
 
   async recommend(userId: string, specs: UserSpecEntity[], jobs: JobPostingEntity[], now = new Date()) {
-    if (this.config.get('PRESENTATION_AI_ENABLED') !== 'true' || this.config.get('NODE_ENV') === 'production' ||
-        this.config.get('JOBS_SOURCE') !== 'presentation' ||
-        this.config.get('PRESENTATION_ENV') !== 'specmoa-isolated-presentation-v1') {
+    if (!this.availability().enabled) {
       throw new ServiceUnavailableException('발표용 Gemini 분석이 활성화되지 않았습니다.');
     }
     const apiKey = this.config.get<string>('GEMINI_API_KEY', '').trim();
@@ -97,7 +97,7 @@ export class PersonalJobAiService {
         throw new HttpException('발표용 AI 호출 제한에 도달했습니다. 잠시 후 다시 시도해주세요.', 429);
       }
       this.busy = true; this.attempts++; this.callers.set(userId, (this.callers.get(userId) ?? 0) + 1);
-      const work = this.client.analyze(input, { apiKey, model }, 64000, true).then(result => {
+      const work = this.client.analyze(input, { apiKey, model }, 96000, false, true).then(result => {
         validateRecommendations({ recommendations: result.recommendations }, input);
         return result;
       });

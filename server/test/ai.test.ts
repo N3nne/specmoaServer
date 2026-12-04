@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { evidenceRequest, resolveEvidence } from '../src/ai/recommendation-evidence';
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -37,7 +38,49 @@ import {
 } from '../src/ai/recommendation-output';
 
 const now = new Date('2026-10-26T00:00:00+09:00');
+test('evidence IDs resolve to exact source text and reject cross-job references', async () => {
+  const input = await demoRecommendationInput(DemoProfile.BACKEND, now);
+  const catalog = evidenceRequest(input);
+  const spec = catalog.specs.find(item => item.field === 'skills')!;
+  const job = catalog.jobs.find(item => item.owner === input.jobs[0].id)!;
+  const raw = { recommendations: [{ jobId: job.owner, cautions: [], reasons: [{
+    specEvidenceId: spec.id, jobEvidenceId: job.id, explanation: '등록 기술과 관련된 업무입니다.',
+  }] }] };
+  const [result] = resolveEvidence(raw, input, catalog);
+  assert.equal(result.reasons[0].specQuote, spec.text);
+  assert.ok(input.specs.find(item => item.id === spec.owner)!.fields[spec.field].includes(spec.text));
+  raw.recommendations[0].jobId = input.jobs[1].id;
+  assert.throws(() => resolveEvidence(raw, input, catalog));
+  raw.recommendations[0].jobId = job.owner;
+  raw.recommendations[0].reasons[0].specEvidenceId = 'invented';
+  assert.throws(() => resolveEvidence(raw, input, catalog));
+});
 const secret = 'test-only-never-a-real-api-key';
+test('personal transport selects evidence IDs and never silently accepts all-invalid quotes', async () => {
+  const input = await demoRecommendationInput(DemoProfile.BACKEND, now);
+  const client = new GeminiClient(async (_url, options) => {
+    const request = JSON.parse(String(options?.body));
+    const payload = JSON.parse(request.contents[0].parts[0].text);
+    const spec = payload.specs.find((item: any) => item.field === 'skills');
+    const job = payload.jobs[0];
+    assert.ok(request.generationConfig.responseJsonSchema.properties.recommendations.items.properties.reasons.items.properties.specEvidenceId);
+    return new Response(JSON.stringify({ usageMetadata: { totalTokenCount: 12 }, candidates: [{
+      finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ recommendations: [{
+        jobId: job.id, cautions: [], reasons: [{ specEvidenceId: spec.id, jobEvidenceId: job.evidence[0].id,
+          explanation: '등록한 기술과 관련된 공고입니다.' }],
+      }] }) }] },
+    }] }));
+  });
+  assert.equal((await client.analyze(input, { apiKey: secret, model: DEFAULT_GEMINI_MODEL }, 96000, false, true)).recommendations.length, 1);
+  const invalid = new GeminiClient(async () => {
+    const recommendations = valid(input);
+    recommendations[0].reasons[0].specQuote = 'not in the supplied profile';
+    return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: {
+      parts: [{ text: JSON.stringify({ recommendations }) }],
+    } }] }));
+  });
+  await assert.rejects(invalid.analyze(input, { apiKey: secret, model: DEFAULT_GEMINI_MODEL }, 64000, true));
+});
 const config = (values: Record<string, string | undefined> = {}) =>
   new ConfigService({
     NODE_ENV: 'test',

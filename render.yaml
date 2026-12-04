@@ -19,7 +19,15 @@ services:
       - key: DB_SSL
         value: "true"
       - key: JOBS_SOURCE
-        value: demo
+        value: presentation
+      - key: PRESENTATION_AI_ENABLED
+        value: "true"
+      - key: PERSONAL_AI_CLOUD_ENABLED
+        value: "true"
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
       - key: AI_DEMO_ENABLED
         value: "false"
       - key: CORS_ORIGIN

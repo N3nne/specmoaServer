@@ -103,6 +103,11 @@ test('personal Gemini is opt-in, disabled for production and never calls for emp
   assert.equal((await service.recommend('a', [], await aiJobs(), now)).providerCalled, false);
   const disabled = new PersonalJobAiService(new ConfigService({ NODE_ENV: 'production' }), provider);
   await assert.rejects(disabled.recommend('a', [aiSpec()], await aiJobs(), now));
+  const production = aiConfig();
+  production.set('NODE_ENV', 'production');
+  assert.equal(new PersonalJobAiService(production, provider).availability().enabled, false);
+  production.set('PERSONAL_AI_CLOUD_ENABLED', 'true');
+  assert.equal(new PersonalJobAiService(production, provider).availability().enabled, true);
   assert.equal(calls, 0);
 });
 

@@ -43,7 +43,7 @@ async function verify() {
           console.log(JSON.stringify({ account: person.key, diagnostics: app.get<GeminiClient>(GeminiClient).diagnostics }));
           throw error;
         }
-        if (result.method !== 'gemini-grounded-v1' || !result.providerCalled || result.usage?.totalTokens === null) {
+        if (result.method !== 'gemini-grounded-v1' || !result.providerCalled || result.usage?.totalTokens === null || !result.recommendations.length) {
           throw new Error('Live provider call or token metadata not confirmed.');
         }
         const cached = await request('/jobs/ai-recommendations', login.accessToken, { allowExternalProcessing: true });

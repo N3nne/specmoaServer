@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { RecommendationInput } from './demo-recommendation-data';
+import { evidenceRequest, resolveEvidence } from './recommendation-evidence';
 import {
   RECOMMENDATION_SCHEMA,
   Recommendation,
@@ -45,7 +46,7 @@ probability of passing, percentages, population ranks or guaranteed employment. 
 Only return the requested JSON object. No scores or extra properties.`;
 
 export class GeminiClient implements RecommendationProvider {
-  diagnostics: { failureCode: string | null; usage: { inputTokens: number | null; outputTokens: number | null; totalTokens: number | null } | null } = { failureCode: null, usage: null };
+  diagnostics: { failureCode: string | null; httpStatus?: number; usage: { inputTokens: number | null; outputTokens: number | null; totalTokens: number | null } | null } = { failureCode: null, usage: null };
   constructor(private readonly request: typeof fetch = fetch) {}
 
   async recommend(
@@ -55,12 +56,13 @@ export class GeminiClient implements RecommendationProvider {
     return (await this.analyze(input, options)).recommendations;
   }
 
-  async analyze(input: RecommendationInput, options: GeminiOptions, maxInputBytes = 32_000, tolerateInvalidEvidence = false) {
+  async analyze(input: RecommendationInput, options: GeminiOptions, maxInputBytes = 32_000, tolerateInvalidEvidence = false, useEvidenceIds = false) {
     this.diagnostics = { failureCode: null, usage: null };
     if (!GEMINI_MODELS.includes(options.model) || !options.apiKey.trim()) {
       throw new ServiceUnavailableException('Gemini 서버 설정을 확인해주세요.');
     }
-    const contents = JSON.stringify({
+    const catalog = useEvidenceIds ? evidenceRequest(input) : undefined;
+    const contents = JSON.stringify(catalog?.contents ?? {
       profileId: input.profileId,
       specs: input.specs,
       jobs: input.jobs.map((job) => ({
@@ -75,7 +77,7 @@ export class GeminiClient implements RecommendationProvider {
         ),
       })),
     });
-    if (![32_000, 64_000].includes(maxInputBytes) || Buffer.byteLength(contents, 'utf8') > maxInputBytes)
+    if (![32_000, 64_000, 96_000].includes(maxInputBytes) || Buffer.byteLength(contents, 'utf8') > maxInputBytes)
       throw new BadGatewayException('AI 입력 크기 제한을 초과했습니다.');
     try {
       const response = await this.request(
@@ -89,13 +91,14 @@ export class GeminiClient implements RecommendationProvider {
             'x-goog-api-key': options.apiKey,
           },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
+            systemInstruction: { parts: [{ text: systemInstruction + (catalog
+              ? '\nFor this request, select specEvidenceId and jobEvidenceId from the supplied evidence catalog. Do NOT copy quotes or invent IDs. The server supplies the original quotes. Each jobEvidenceId must belong to the selected job. Output only jobId, reasons (specEvidenceId, jobEvidenceId, explanation), and cautions. Prefer role-specific experience over generic education.' : '') }] },
             contents: [{ role: 'user', parts: [{ text: contents }] }],
             generationConfig: {
               candidateCount: 1,
               maxOutputTokens: 4096,
               responseMimeType: 'application/json',
-              responseJsonSchema: RECOMMENDATION_SCHEMA,
+              responseJsonSchema: catalog?.schema ?? RECOMMENDATION_SCHEMA,
               thinkingConfig: {
                 thinkingLevel:
                   options.model === 'gemini-3.8-flash' ? 'LOW' : 'MINIMAL',
@@ -105,6 +108,7 @@ export class GeminiClient implements RecommendationProvider {
         },
       );
       if (!response.ok) {
+        this.diagnostics.httpStatus = response.status;
         await response.body?.cancel();
         if (response.status === 429)
           throw new HttpException(
@@ -178,7 +182,13 @@ export class GeminiClient implements RecommendationProvider {
       const output = texts.join('');
       const tokenCount = (value: unknown): number | null =>
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
-      return { recommendations: tolerateInvalidEvidence ? validateGroundedSubset(JSON.parse(output), input) : validateRecommendations(JSON.parse(output), input), usage: {
+      const parsed = JSON.parse(output);
+      const recommendations = catalog ? resolveEvidence(parsed, input, catalog)
+        : tolerateInvalidEvidence ? validateGroundedSubset(parsed, input) : validateRecommendations(parsed, input);
+      if (!catalog && tolerateInvalidEvidence && parsed.recommendations?.length && !recommendations.length) {
+        throw new Error('Recommendation evidence does not exist.');
+      }
+      return { recommendations, usage: {
         inputTokens: tokenCount(body.usageMetadata?.promptTokenCount),
         outputTokens: tokenCount(body.usageMetadata?.candidatesTokenCount),
         thinkingTokens: tokenCount(body.usageMetadata?.thoughtsTokenCount),
