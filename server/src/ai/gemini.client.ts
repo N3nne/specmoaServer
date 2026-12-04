@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   HttpException,
   HttpStatus,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { RecommendationInput } from './demo-recommendation-data';
@@ -46,6 +47,7 @@ probability of passing, percentages, population ranks or guaranteed employment. 
 Only return the requested JSON object. No scores or extra properties.`;
 
 export class GeminiClient implements RecommendationProvider {
+  private readonly logger = new Logger(GeminiClient.name);
   diagnostics: { failureCode: string | null; httpStatus?: number; usage: { inputTokens: number | null; outputTokens: number | null; totalTokens: number | null } | null } = { failureCode: null, usage: null };
   constructor(private readonly request: typeof fetch = fetch) {}
 
@@ -201,6 +203,7 @@ export class GeminiClient implements RecommendationProvider {
         'Invalid recommendation count.', 'Invalid recommendation details.', 'Incomplete or blocked Gemini response.',
       ];
       this.diagnostics.failureCode = error instanceof Error && safeCodes.includes(error.message) ? error.message : 'provider_or_response_error';
+      if (process.env.NODE_ENV === 'production') this.logger.warn(JSON.stringify({ event: 'gemini_recommendation_failed', ...this.diagnostics }));
       if (error instanceof HttpException) throw error;
       if (
         error instanceof Error &&

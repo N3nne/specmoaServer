@@ -1,5 +1,5 @@
 import { RecommendationInput } from './demo-recommendation-data';
-import { RECOMMENDATION_SCHEMA, Recommendation, validateRecommendations } from './recommendation-output';
+import { RECOMMENDATION_SCHEMA, Recommendation, validateGroundedSubset } from './recommendation-output';
 
 type Evidence = { id: string; owner: string; field: string; text: string };
 
@@ -59,10 +59,12 @@ export function resolveEvidence(raw: unknown, input: RecommendationInput,
       }
       const spec = catalog.specs.find(evidence => evidence.id === reason.specEvidenceId);
       const job = catalog.jobs.find(evidence => evidence.id === reason.jobEvidenceId && evidence.owner === item.jobId);
-      if (!spec || !job) throw new Error('Recommendation evidence does not exist.');
+      if (!spec || !job) return null;
       return { specId: spec.owner, specField: spec.field, specQuote: spec.text,
         jobField: job.field, jobQuote: job.text, explanation: reason.explanation };
-    }) };
+    }).filter(Boolean) };
   });
-  return validateRecommendations({ recommendations: resolved }, input);
+  const accepted = validateGroundedSubset({ recommendations: resolved }, input);
+  if (root.recommendations.length && !accepted.length) throw new Error('Recommendation evidence does not exist.');
+  return accepted;
 }
