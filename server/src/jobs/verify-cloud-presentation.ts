@@ -12,7 +12,14 @@ function stable(value: unknown): string {
 }
 async function main() {
   const credentials = parse(await readFile(resolve(__dirname, '../../.env.presentation-accounts.local')));
-  const results: object[] = [];
+  const selected = process.argv.slice(2);
+  if (selected.some(key => !['a', 'b', 'c'].includes(key))) throw new Error('Unknown fictional account selection.');
+  const path = resolve(__dirname, '../../../.buildlog/cloud-ai-qa-state.json');
+  let results: any[] = [];
+  if (selected.length) {
+    try { const saved = JSON.parse(await readFile(path, 'utf8')); if (saved.base === base) results = saved.results; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
   const request = async (path: string, token?: string, body?: object) => {
     const response = await fetch(`${base}${path}`, { method: body ? 'POST' : 'GET',
       signal: AbortSignal.timeout(90000), headers: { 'Content-Type': 'application/json',
@@ -21,7 +28,7 @@ async function main() {
     return response.json();
   };
   await request('/health');
-  for (const person of validatedPresentationPersonas()) {
+  for (const person of validatedPresentationPersonas().filter(person => !selected.length || selected.includes(person.key))) {
     const login = await request('/auth/login', undefined, { email: person.email, password: credentials.PASSWORD });
     try {
       const specs = await request('/specs?limit=100', login.accessToken);
@@ -41,6 +48,7 @@ async function main() {
       }
       const cached = await request('/jobs/ai-recommendations', login.accessToken, { allowExternalProcessing: true });
       if (!cached.cached || cached.providerCalled) throw new Error('Cloud cache check failed.');
+      results = results.filter(item => item.account !== person.key);
       results.push({ account: person.key, jobCount: jobs.total, specCount: specs.total,
         providerCalled: result.providerCalled, model: result.model, usage: result.usage,
         recommendations: result.recommendations.map((item: any) => ({ occupation: item.job.occupation, reasonCount: item.reasons.length })),
