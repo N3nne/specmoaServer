@@ -4,6 +4,8 @@
 
 최신 클라우드 배포: [0.2.3 배포 기록](prototype_release_v0.2.3.md). 기존 로컬 전용 정책을 확장하여 Render에서도 명시적인 두 활성 플래그(PRESENTATION_AI_ENABLED, PERSONAL_AI_CLOUD_ENABLED)가 true일 때 개인 추천을 허용한다. 로그인과 외부 전송 동의는 동일하게 요구한다. APK는 Render HTTPS 주소를 사용한다.
 
+현재 Render 명시 모델은 gemini-3.1-flash-lite다. 3.5의 반복적인 공급자 503을 확인하고 3.1 실제 생성 검증 후 설정을 바꿨다. 모델을 자동 교체하거나 요청을 자동 재시도하지 않는다. 공급자 오류·사용 제한은 여전히 발생할 수 있다.
+
 개인 추천은 Gemini에 원문 조각과 근거 ID를 전달한다. 모델이 선택한 ID로 서버가 인용을 연결하며 없는 ID·다른 공고 근거·허용되지 않는 설명은 제거한다. 유효한 추천이 하나도 남지 않은 잘못된 응답은 검증 실패이며 성공한 빈 결과로 캐시하지 않는다. 모델이 관련 공고가 없다고 정상적으로 빈 배열을 반환하는 경우와 구분한다.
 
 ## 동작
@@ -31,7 +33,7 @@ A/B/C는 테스트용 데이터일 뿐 사용자 유형 분기에 사용하지 �
 
 ```dotenv
 PRESENTATION_AI_ENABLED=true
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 키는 기존 `server/.env`의 GEMINI_API_KEY를 내부적으로 읽으며 앱·Git·로그에 포함하지 않는다. 키를 이 문서에 적지 않는다. 설정 후 서버 재시작이 필요하다.
