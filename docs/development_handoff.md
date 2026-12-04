@@ -4,6 +4,10 @@
 
 ## 현재 요청
 
+0.2.3 최종 검증 완료: 최종 Render 모델 gemini-3.1-flash-lite에서 A 개발 3건/B 안전관리 3건/C 마케팅 3건 모두 실제 클라우드 추천·캐시·본인 근거 검사 성공. S24 최종 APK에서도 USB reverse 없이 추천 3건 표시 확인. 현재 클라우드 추천 사용 가능하며 공급자 503 등 일시 오류 가능성은 안내한다. cloud-ai-qa-state.json complete=true. 새 공개 APK 릴리스는 만들지 않았고 release/v0.2.3에 APK/해시가 있다. 실행 코드0532e0b와 모델설정배포는 그대로이며 이후 검증/문서 커밋은 skip render로 저장한다.
+
+최신 2026-12-04: 사용자가 Render/Supabase 반영과 클라우드 APK 제작을 승인해 main을 fast-forward 배포했다. 서버 실행 0532e0b, 최종 모델 설정 배포 dep-dc9ctqec6qcc738ipd00 live. 기존 Supabase public 백업·로컬 복원 검증 후 기존 행을 보존하고 presentation 공고 40건/가상 A·B·C 각 8스펙을 추가했다. 스키마 추가 0. 원문 복사 대신 근거 ID 선택 방식, 잘못된 응답의 0건 캐시 방지, 명시 cloud enable 추가. 0.2.3+7 Render 주소 APK를 연결 S24에 설치했고 USB reverse 없이 클라우드 로그인·공고 40건·AI 추천 3건 표시를 확인했다. 서버 81개/Flutter139개 테스트·분석·빌드 통과. 3.5 공급자 503으로 모델을 3.1-flash-lite로 명시 변경했고 A/B 클라우드 성공 및 C 로컬 성공을 확인했다. 공급자 오류는 여전히 발생할 수 있다. 세부 최종 결과/백업/해시는 prototype_release_v0.2.3.md, 비밀 없는 QA 상태는 .buildlog/cloud-ai-qa-state.json 참조. 기존 0.2.2 로컬 전용 안내는 과거 이력이다.
+
 2026-12-01 최신: 시스템 구조·추천 흐름 PNG를 새로 작성하고 기존 recommendation_flow.png를 교체했다. 탐색 기본 정렬 latest/전체 공고 최대 100건 조회, 등록·수정/내 스펙/단계 제목 한글화, 앱 0.2.2+6. Flutter 139개 테스트·정적 분석·APK release 빌드 통과. 연결된 S24에 업데이트 설치 후 가상 A 로그인, 전체 40건, 한글 자격증 등록 제목 확인. 현재 APK는 localhost:3102 + USB reverse 전용이며 Render/Supabase/main은 그대로다. 공개 APK 릴리스를 하지 않았다. 정확한 해시·설치 범위는 prototype_release_v0.2.2.md 참조.
 
 최신 완료: 실제 저장 스펙을 사용하는 Gemini 추천 서버와 기존 Flutter 탐색 AI 영역을 연결했다. 고정 가상 공고 40개, 최대 3개 추천, 인용 검사, 외부 전송 동의, 사용자/내용별 캐시, 토큰 사용량을 구현했다. 서버 79개(격리 PostgreSQL 포함)·Flutter 138개 테스트 통과. 실제 A/B/C 호출 및 캐시 검증 완료. 새 계약·실제 토큰·실패 내역·실행 설정은 personal_gemini_recommendation.md를 우선 읽는다. 기존 APK/Render/Supabase/main은 변경하지 않았다. 다음은 로컬 API에 연결한 Flutter 실제 실행 검증이다.

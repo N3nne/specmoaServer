@@ -57,6 +57,7 @@ async function main() {
       console.log(JSON.stringify(results[results.length - 1]));
     } finally { await request('/auth/logout', undefined, { refreshToken: login.refreshToken }); }
   }
-  await writeFile(resolve(__dirname, '../../../.buildlog/cloud-ai-qa-state.json'), JSON.stringify({ base, results, complete: true, checkedAt: new Date().toISOString() }, null, 2));
+  await writeFile(resolve(__dirname, '../../../.buildlog/cloud-ai-qa-state.json'), JSON.stringify({ base, results,
+    complete: ['a', 'b', 'c'].every(key => results.some(item => item.account === key)), checkedAt: new Date().toISOString() }, null, 2));
 }
 main().catch(error => { console.error(error instanceof Error ? error.message : 'Cloud verification stopped; no secrets printed.'); process.exitCode = 1; });
